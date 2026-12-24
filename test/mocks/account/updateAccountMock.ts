@@ -1,7 +1,7 @@
 import { Account } from '@domain/entities/account.entity'
 import { accountMock } from './accountMock'
 import { account as prismaAccount } from '@prisma/client'
-import { Bank } from '@domain/entities/bank,entity'
+import { Bank } from '@domain/entities/bank.entity'
 import { AccountType } from '@domain/entities/accountType.entity'
 import { updateAccountDTO } from '@application/dtos/account/updateAccount.dto'
 import { Decimal } from '@prisma/client/runtime/library'
@@ -18,6 +18,10 @@ export const updatedAccountMock: Account = new Account(
   '000000000000000001',
   accountInstance.createdAt,
   accountInstance.updatedAt,
+  undefined,
+  undefined,
+  undefined,
+  undefined,
   new Bank(2, 'Citibanamex'),
   new AccountType(2, 'Credit')
 )
@@ -38,6 +42,10 @@ export const accountUpdatePrismaMock: prismaAccount = {
   idAccountType: updatedAccountMock.idAccountType,
   balance: new Decimal(updatedAccountMock.balance),
   accountNumber: updatedAccountMock.accountNumber,
+  creditUsed: null,
+  creditLimit: null,
+  cutOffDate: null,
+  paymentDueDate: null,
   createdAt: updatedAccountMock.createdAt,
   updatedAt: updatedAccountMock.updatedAt
 }

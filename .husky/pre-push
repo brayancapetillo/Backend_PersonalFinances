@@ -1,1 +1,2 @@
-npm run test:dev
+npm run typecheck
+npm run test:unit

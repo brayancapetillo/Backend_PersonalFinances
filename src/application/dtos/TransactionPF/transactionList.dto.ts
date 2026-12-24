@@ -1,0 +1,42 @@
+/**
+ * @file transactionList.dto.ts
+ * @description Read models for listing transactions. The list item is already
+ * flattened so a client can render a row without resolving relations itself.
+ * @module DTO/TransactionPF
+ */
+
+/** Filters accepted by the transaction listing. */
+export interface transactionFiltersDTO {
+  /** Inclusive lower bound of transactionDate. */
+  from?: Date
+  /** Inclusive upper bound of transactionDate. */
+  to?: Date
+  /** Maximum number of rows to return. */
+  limit?: number
+  /** Order by transactionDate. */
+  order: 'asc' | 'desc'
+}
+
+/** One row of the transaction list. */
+export interface transactionListItemDTO {
+  id: number
+  amount: number
+  transactionDate: Date
+  description: string
+  idTransactionType: number
+  thirdParties: boolean
+  createdAt: Date
+  idCategory: number
+  categoryName: string
+  idCategoryType: number
+  categoryTypeName: string
+  /**
+   * Whether the transaction adds money. Derived from the category type, which
+   * is the only signal the model has: `transactionType` is seeded as
+   * required / optional / not required and says nothing about direction.
+   */
+  isIncome: boolean
+  idAccount: number
+  accountName: string
+  bankName: string
+}

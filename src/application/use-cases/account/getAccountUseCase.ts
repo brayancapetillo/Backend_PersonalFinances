@@ -35,12 +35,18 @@ export class GetAccountUseCase {
    * Validates the account's existence and returns the account data.
    *
    * @param {number} accountId - The unique identifier of the account to be retrieved.
+   * @param {number} idUser - The user the access token belongs to.
    * @returns {Promise<Account>} A promise that resolves with the retrieved account.
-   * @throws {HttpError} Throws an error if the account is not found.
+   * @throws {HttpError} Throws an error if the account is not found, or belongs to another user.
    */
-  public async execute (accountId: number): Promise<Account> {
+  public async execute (accountId: number, idUser: number): Promise<Account> {
     const account: Account | null = await this.AccountRepository.findById(accountId)
     if (account === null) throw new HttpError(clientErrorStatusCodes.NOT_FOUND, 'account not found')
+
+    // `verifyAuth` only proves the token is valid, not that it belongs to the
+    // owner of this account. Without this check any signed in user could read
+    // somebody else's account by changing the id in the path.
+    if (account.idUser !== idUser) throw new HttpError(clientErrorStatusCodes.FORBIDDEN, 'the account does not belong to the authenticated user')
 
     return account
   }

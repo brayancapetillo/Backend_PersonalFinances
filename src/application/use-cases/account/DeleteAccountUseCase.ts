@@ -36,9 +36,13 @@ export class DeleteAccountUseCase {
    * @returns {Promise<void>} A promise that resolves when the account is successfully deleted.
    * @throws {HttpError} Throws an error if the account is not found.
    */
-  public async execute (accountId: number): Promise<void> {
+  public async execute (accountId: number, idUser: number): Promise<void> {
     const account: Account | null = await this.AccountRepository.findById(accountId)
     if (account === null) throw new HttpError(clientErrorStatusCodes.NOT_FOUND, 'account not found')
+
+    // Ownership is checked before deleting: a valid token is not proof that
+    // the caller owns the account being removed.
+    if (account.idUser !== idUser) throw new HttpError(clientErrorStatusCodes.FORBIDDEN, 'the account does not belong to the authenticated user')
 
     await this.AccountRepository.delete(accountId)
   }

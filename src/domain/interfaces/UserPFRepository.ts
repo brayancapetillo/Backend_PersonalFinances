@@ -7,7 +7,12 @@
  * @module Repositories
  */
 
+// -DTO's import
+import { updateProfileDTO } from '@application/dtos/userPF/profile.dto'
+
 // -Entity's import
+import { Account } from '@domain/entities/account.entity'
+import { Sex } from '@domain/entities/sex.entity'
 import { UserPF } from '@domain/entities/userPF.entity'
 
 /**
@@ -21,4 +26,9 @@ export interface UserPFRepository {
   findById: (id: number) => Promise<UserPF | null>
   findByEmail: (email: string) => Promise<UserPF | null>
   findByPhone: (phone: string) => Promise<UserPF | null>
+  updateProfile: (id: number, profile: updateProfileDTO) => Promise<UserPF>
+  updatePhoto: (id: number, photo: string | null) => Promise<UserPF>
+  findSexes: () => Promise<Sex[]>
+  updatePassword: (id: number, hashedPassword: string) => Promise<void>
+  findAccountsByUserId: (userId: number) => Promise<Account[]>
 }

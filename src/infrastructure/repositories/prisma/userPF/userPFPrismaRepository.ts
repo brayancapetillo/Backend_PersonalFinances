@@ -7,12 +7,20 @@
  * @module Repositories/UserPF
  */
 
+// -DTO's import
+import { updateProfileDTO } from '@application/dtos/userPF/profile.dto'
+
 // -Entity's import
 import { UserPFRepository } from '@domain/interfaces/UserPFRepository'
+import { Account } from '@domain/entities/account.entity'
+import { Sex } from '@domain/entities/sex.entity'
 import { UserPF } from '@domain/entities/userPF.entity'
 
 // -Prisma's import
-import { PrismaClient, userPF as prismaUserPF } from '@prisma/client'
+import { PrismaClient, sex as prismaSex, userPF as prismaUserPF } from '@prisma/client'
+
+// -Mapper's import
+import { toDomainAccount } from '@infrastructure/mappers/account/accountMapper'
 
 /**
  * UserPFPrismaRepository class for handling database operations related to UserPF entities.
@@ -92,6 +100,76 @@ export class UserPFPrismaRepository implements UserPFRepository {
   }
 
   /**
+   * Updates the personal data of a UserPF.
+   *
+   * @param {number} id - The ID of the UserPF to update.
+   * @param {updateProfileDTO} profile - The new values.
+   * @returns {Promise<UserPF>} A promise that resolves to the updated UserPF entity.
+   */
+  public async updateProfile (id: number, profile: updateProfileDTO): Promise<UserPF> {
+    const { name, lastName, birthday, phone, idSex, street, neighborhood, city, state, zipCode } = profile
+    const user: prismaUserPF = await this.prisma.userPF.update({
+      where: { id },
+      data: { name, lastName, birthday, phone, idSex, street, neighborhood, city, state, zipCode }
+    })
+
+    return this.toDomain(user)
+  }
+
+  /**
+   * Replaces the picture of a UserPF, or removes it.
+   *
+   * @param {number} id - The ID of the UserPF to update.
+   * @param {string | null} photo - The picture as a data URL, or null to remove it.
+   * @returns {Promise<UserPF>} A promise that resolves to the updated UserPF entity.
+   */
+  public async updatePhoto (id: number, photo: string | null): Promise<UserPF> {
+    const user: prismaUserPF = await this.prisma.userPF.update({ where: { id }, data: { photo } })
+
+    return this.toDomain(user)
+  }
+
+  /**
+   * The options a UserPF can choose for its sex.
+   *
+   * @returns {Promise<Sex[]>} A promise that resolves to the catalogue.
+   */
+  public async findSexes (): Promise<Sex[]> {
+    const sexes: prismaSex[] = await this.prisma.sex.findMany({ orderBy: { id: 'asc' } })
+
+    return sexes.map((sex: prismaSex) => new Sex(sex.id, sex.name))
+  }
+
+  /**
+   * Replaces the password of a UserPF.
+   *
+   * @param {number} id - The ID of the UserPF to update.
+   * @param {string} hashedPassword - The new password, already hashed.
+   * @returns {Promise<void>}
+   */
+  public async updatePassword (id: number, hashedPassword: string): Promise<void> {
+    await this.prisma.userPF.update({ where: { id }, data: { password: hashedPassword } })
+  }
+
+  /**
+   * Finds all accounts related to a specific UserPF by their user ID.
+   *
+   * @param {number} idUser - The ID of the UserPF to find associated accounts.
+   * @returns {Promise<Account[]>} A promise that resolves to an array of Account entities.
+   */
+  public async findAccountsByUserId (idUser: number): Promise<Account[]> {
+    // The bank and accountType relations are included so the client can show the
+    // bank name and tell a credit card from a debit account without a second
+    // request. `toDomainAccount` already maps them when they are present.
+    const accounts = await this.prisma.account.findMany({
+      where: { idUser },
+      include: { bank: true, accountType: true },
+      orderBy: { id: 'asc' }
+    })
+    return accounts.map((account) => toDomainAccount(account))
+  }
+
+  /**
    * Converts a Prisma userPF entity to a domain UserPF entity.
    *
    * @param {prismaUserPF} prismaUserPF - The Prisma userPF entity to convert.
@@ -110,7 +188,13 @@ export class UserPFPrismaRepository implements UserPFRepository {
       prismaUserPF.password,
       prismaUserPF.verify,
       prismaUserPF.createdAt,
-      prismaUserPF.updatedAt
+      prismaUserPF.updatedAt,
+      prismaUserPF.street,
+      prismaUserPF.neighborhood,
+      prismaUserPF.city,
+      prismaUserPF.state,
+      prismaUserPF.zipCode,
+      prismaUserPF.photo
     )
   }
 }

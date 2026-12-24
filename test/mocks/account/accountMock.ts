@@ -12,6 +12,10 @@ export const accountMock: Account = new Account(
   '000000000000000000',
   new Date(),
   new Date(),
+  undefined,
+  undefined,
+  undefined,
+  undefined,
   bankMock,
   accountTypeMock
 )
@@ -26,6 +30,10 @@ export const accountTwoMock: Account = new Account(
   '000000000000000001',
   new Date(),
   new Date(),
+  undefined,
+  undefined,
+  undefined,
+  undefined,
   bankMock,
   accountTypeMock
 )

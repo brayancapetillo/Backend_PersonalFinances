@@ -1,7 +1,7 @@
 import { Account } from '@domain/entities/account.entity'
 import { accountMock } from './accountMock'
 import { account as prismaAccount } from '@prisma/client'
-import { Bank } from '@domain/entities/bank,entity'
+import { Bank } from '@domain/entities/bank.entity'
 import { AccountType } from '@domain/entities/accountType.entity'
 import { updateAccountDTO } from '@application/dtos/account/updateAccount.dto'
 import { Decimal } from '@prisma/client/runtime/library'

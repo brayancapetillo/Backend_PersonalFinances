@@ -1,55 +1,50 @@
 /**
  * @file transaction.routes.ts
- * @description Defines routes related to transaction operations.
+ * @description Routes for transactions, mounted at /_api/v/transaction.
+ * @module Routes/Transaction
  */
 
 // -Express imports
 import { Router } from 'express'
 
-// -Prisma imports
+// -Prisma client and repository imports
 import prisma from '@infrastructure/database/prisma/prismaClient'
-
-// -Repository's imports
 import { TransactionPFPrismaRepository } from '@infrastructure/repositories/prisma/transactionPF/transactionPFPrismaRepository'
 import { AccountPrismaRepository } from '@infrastructure/repositories/prisma/account/accountPrismaRepository'
 
-// -Controller's imports
+// -Controller's import
 import { TransactionPFController } from '@presentation/controllers/transactionPF.controller'
 
-// -Middleware's imports
+// -Middleware's import
 import { verifyAuth } from '@presentation/middlewares/jwt/verifyAuth'
 
 // -Use Case's imports
 import { CreateTransactionPFUseCase } from '@application/use-cases/TransactionPF/createcreateTransactionPFUseCase'
+import { GetTransactionsPFUseCase } from '@application/use-cases/TransactionPF/getTransactionsPFUseCase'
 
 // -Validation schema's imports
 import { createTransactionPFSchema } from '@presentation/middlewares/validators/schemas/transactionPF/createTransactionPFValidation'
+import { getTransactionsSchema } from '@presentation/middlewares/validators/schemas/transactionPF/getTransactionsValidation'
 import { validateSchema } from '@presentation/middlewares/validators/validationMiddleware'
+import { validateQuerySchema } from '@presentation/middlewares/validators/validationQueryMiddleware'
 
 // Create an instance of the Express router
 const router = Router()
 
-// Create repository instance
+// Create repository instances
 const transactionPFPrismaRepository = new TransactionPFPrismaRepository(prisma)
 const accountPrismaRepository = new AccountPrismaRepository(prisma)
 
 // Create use case instances
 const createTransactionPFUseCase = new CreateTransactionPFUseCase(transactionPFPrismaRepository, accountPrismaRepository)
+const getTransactionsPFUseCase = new GetTransactionsPFUseCase(transactionPFPrismaRepository)
 
 // Create controller instance
-const transactionPFController = new TransactionPFController(createTransactionPFUseCase)
+const transactionPFController = new TransactionPFController(createTransactionPFUseCase, getTransactionsPFUseCase)
 
-/**
- * @route POST /api/transactions
- * @description Create a transaction
- * @access Private - Requires authentication.
- * @middleware verifyAuth - Validates the authentication token.
- * @middleware validateSchema(createTransactionPFSchema) - Validates the request body against the schema.
- * @returns {successResponseOptions<TransactionPF>} 201 - A transactionPF created.
- * @returns {errorResponse} 400 - Validation error in the request body.
- * @returns {errorResponse} 421 - Invalid account in transaction.
- * @returns {errorResponse} 500 - Internal server error.
- */
+router.get('/', verifyAuth, validateQuerySchema(getTransactionsSchema), transactionPFController.getTransactions.bind(transactionPFController))
+
 router.post('/', verifyAuth, validateSchema(createTransactionPFSchema), transactionPFController.createTransactionPF.bind(transactionPFController))
 
+// Export the configured router
 export { router }

@@ -60,7 +60,7 @@ describe('deleteAccount use case', (): void => {
     accountPrismaRepositoryStub.findById.resolves(accountInstance)
     accountPrismaRepositoryStub.delete.resolves()
 
-    await deleteAccountUseCase.execute(accountInstance.id)
+    await deleteAccountUseCase.execute(accountInstance.id, accountInstance.idUser)
 
     expect(accountPrismaRepositoryStub.findById.calledOnce).to.be.true
     expect(accountPrismaRepositoryStub.delete.calledOnce).to.be.true
@@ -80,13 +80,35 @@ describe('deleteAccount use case', (): void => {
     accountPrismaRepositoryStub.findById.resolves(null)
 
     try {
-      await deleteAccountUseCase.execute(accountInstance.id)
+      await deleteAccountUseCase.execute(accountInstance.id, accountInstance.idUser)
       expect(accountPrismaRepositoryStub.findById.calledOnce).to.be.true
       expect.fail('Expected error not thrown')
     } catch (error: any) {
       expect(error).to.be.instanceOf(HttpError)
       expect((error as HttpError).status).to.be.equal(clientErrorStatusCodes.NOT_FOUND)
       expect((error as HttpError).message).to.be.equal('account not found')
+    }
+  })
+
+  /**
+   * Test case to ensure an account cannot be reached by a user who does not own it.
+   *
+   * It verifies that an `HttpError` with the status code `FORBIDDEN` is thrown when
+   * the account belongs to somebody else.
+   *
+   * @returns {Promise<void>}
+   */
+  it('should throw an error if the account belongs to another user', async (): Promise<void> => {
+    accountPrismaRepositoryStub.findById.resolves(accountInstance)
+
+    try {
+      await deleteAccountUseCase.execute(accountInstance.id, accountInstance.idUser + 1)
+      expect.fail('Expected error not thrown')
+    } catch (error: any) {
+      expect(error).to.be.instanceOf(HttpError)
+      expect((error as HttpError).status).to.be.equal(clientErrorStatusCodes.FORBIDDEN)
+      expect((error as HttpError).message).to.be.equal('the account does not belong to the authenticated user')
+      expect(accountPrismaRepositoryStub.delete.notCalled).to.be.true
     }
   })
 })

@@ -5,6 +5,9 @@
  * @module Entities
  */
 
+/** Data the user adds later from the settings screen; sign up neither asks for it nor returns it. */
+export type userPFOptionalData = 'street' | 'neighborhood' | 'city' | 'state' | 'zipCode' | 'photo'
+
 /**
  * UserPF class
  *
@@ -24,6 +27,13 @@ export class UserPF {
     public password: string,
     public verify: boolean,
     public createdAt: Date,
-    public updatedAt: Date
+    public updatedAt: Date,
+    public street: string | null = null,
+    public neighborhood: string | null = null,
+    public city: string | null = null,
+    public state: string | null = null,
+    public zipCode: string | null = null,
+    /** Small picture as a data URL, so it needs no file storage of its own. */
+    public photo: string | null = null
   ) {}
 }

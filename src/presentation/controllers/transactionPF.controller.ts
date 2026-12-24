@@ -1,8 +1,7 @@
 /**
  * @file transactionPF.controller.ts
- * @description Controller for handling TransactionPF-related operations such as creating a new transaction.
- * This controller interacts with the respective use cases to perform the necessary business logic and send responses to the client.
- *
+ * @description Controller for transaction operations: creating one and
+ * listing the ones that belong to the signed in user.
  * @module Controller/TransactionPF
  */
 
@@ -12,33 +11,43 @@ import { Request, Response } from 'express'
 // -Entity's import
 import { TransactionPF } from '@domain/entities/transactionPF.entity'
 
-// -DTO import
+// -DTO's imports
 import { createTransactionPFDTO } from '@application/dtos/TransactionPF/createTransactionPF.dto'
+import { transactionFiltersDTO, transactionListItemDTO } from '@application/dtos/TransactionPF/transactionList.dto'
+import { signInSummary } from '@application/dtos/auth/signIn.dto'
 
-// -Use Case's import
+// -Use Case's imports
 import { CreateTransactionPFUseCase } from '@application/use-cases/TransactionPF/createcreateTransactionPFUseCase'
+import { GetTransactionsPFUseCase } from '@application/use-cases/TransactionPF/getTransactionsPFUseCase'
 
 // -Utility imports for HTTP responses and error handling
+import { clientErrorStatusCodes } from '@shared/constants/http/clientErroStatusCode'
 import { successStatusCodes } from '@shared/constants/http/successStatusCode'
 import { successResponseHttp } from '@shared/utils/successResponseHttp'
 import { errorResponseHttp } from '@shared/utils/errorResponseHttp'
+import { HttpError } from '@shared/utils/error/httpError'
+
+/** Rows returned when the caller does not ask for a specific amount. */
+const DEFAULT_LIMIT: number = 50
+
+/** Ceiling on how many rows one request can ask for. */
+const MAX_LIMIT: number = 500
 
 /**
- * TransactionPFController class handles the TransactionPF-related processes.
- * It contains methods for creating TransactionPF entities.
+ * @class TransactionPFController
+ * @description Handles the transaction related processes.
  */
 export class TransactionPFController {
-  /**
-   * Creates an instance of TransactionPFController.
-   * @param {CreateTransactionPFUseCase} createTransactionPFUseCase - Use case for creating a TransactionPF.
-   */
-  constructor (private readonly createTransactionPFUseCase: CreateTransactionPFUseCase) {}
+  constructor (
+    private readonly createTransactionPFUseCase: CreateTransactionPFUseCase,
+    private readonly getTransactionsPFUseCase: GetTransactionsPFUseCase
+  ) {}
 
   /**
-   * Handles the creation of a new TransactionPF.
+   * Registers a new transaction.
    *
-   * @param {Request} req - The HTTP request object containing the transaction data in the body.
-   * @param {Response} res - The HTTP response object to send the result.
+   * @param {Request} req - The HTTP request, carrying the transaction in its body.
+   * @param {Response} res - The HTTP response.
    */
   public async createTransactionPF (req: Request, res: Response): Promise<void> {
     try {
@@ -50,5 +59,55 @@ export class TransactionPFController {
     } catch (error: any) {
       void errorResponseHttp(res, error)
     }
+  }
+
+  /**
+   * Lists the transactions of the signed in user.
+   *
+   * The owner is taken from the access token, never from the query string, so
+   * there is no identifier a caller could change to read somebody else's
+   * movements.
+   *
+   * @param {Request} req - The HTTP request, carrying the filters in its query.
+   * @param {Response} res - The HTTP response.
+   */
+  public async getTransactions (req: Request, res: Response): Promise<void> {
+    try {
+      const authenticatedUser: signInSummary = req.user as signInSummary
+
+      if (authenticatedUser?.id === undefined) {
+        throw new HttpError(clientErrorStatusCodes.UNAUTHORIZED, 'invalid token')
+      }
+
+      const filters: transactionFiltersDTO = {
+        from: typeof req.query.from === 'string' ? new Date(req.query.from) : undefined,
+        to: typeof req.query.to === 'string' ? new Date(req.query.to) : undefined,
+        limit: this.parseLimit(req.query.limit),
+        order: req.query.order === 'asc' ? 'asc' : 'desc'
+      }
+
+      const transactions: transactionListItemDTO[] = await this.getTransactionsPFUseCase.execute(authenticatedUser.id, filters)
+
+      successResponseHttp<transactionListItemDTO>(res, { statusCode: successStatusCodes.OK, data: transactions, message: 'return transactions of user' })
+    } catch (error: any) {
+      void errorResponseHttp(res, error)
+    }
+  }
+
+  /**
+   * Reads the requested page size, falling back to a default and refusing to
+   * go past the ceiling so one request cannot pull the whole history.
+   *
+   * @param {unknown} raw - The raw query value.
+   * @returns {number}
+   */
+  private parseLimit (raw: unknown): number {
+    if (typeof raw !== 'string') return DEFAULT_LIMIT
+
+    const parsed: number = Number(raw)
+
+    if (!Number.isInteger(parsed) || parsed <= 0) return DEFAULT_LIMIT
+
+    return Math.min(parsed, MAX_LIMIT)
   }
 }

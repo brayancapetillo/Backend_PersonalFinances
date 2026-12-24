@@ -33,6 +33,10 @@ export const accountPrismaMock: prismaAccount = {
   idAccountType: accountMock.idAccountType,
   balance: new Decimal(accountMock.balance),
   accountNumber: accountMock.accountNumber,
+  creditUsed: null,
+  creditLimit: null,
+  cutOffDate: null,
+  paymentDueDate: null,
   createdAt: accountMock.createdAt,
   updatedAt: accountMock.updatedAt
 }

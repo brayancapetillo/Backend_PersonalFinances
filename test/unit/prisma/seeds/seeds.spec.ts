@@ -11,7 +11,7 @@ import { CategoryType } from '@domain/entities/categoryType.entity'
 import { AccountType } from '@domain/entities/accountType.entity'
 import { Lenguage } from '@domain/entities/lenguage.entity'
 import { Category } from '@domain/entities/category.entity'
-import { Bank } from '@domain/entities/bank,entity'
+import { Bank } from '@domain/entities/bank.entity'
 
 // -Prisma client imports
 import prisma from '@infrastructure/database/prisma/prismaClient'

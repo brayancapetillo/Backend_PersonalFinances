@@ -1,4 +1,5 @@
 import { createAccountDTO } from '@application/dtos/account/createAccount.dto'
+import { signInSummary } from '@application/dtos/auth/signIn.dto'
 import { updateAccountDTO } from '@application/dtos/account/updateAccount.dto'
 import { CreateAccountUseCase } from '@application/use-cases/account/createAccountUseCase'
 import { DeleteAccountUseCase } from '@application/use-cases/account/DeleteAccountUseCase'
@@ -34,7 +35,9 @@ export class AccountController {
     try {
       const accountId: number = Number(req.params.id)
 
-      const resGetAccount: Account = await this.getAccountUseCase.execute(accountId)
+      const authenticatedUser: signInSummary = req.user as signInSummary
+
+      const resGetAccount: Account = await this.getAccountUseCase.execute(accountId, authenticatedUser.id)
 
       successResponseHttp<Account>(res, { statusCode: successStatusCodes.OK, data: resGetAccount, message: 'account successfully returned' })
     } catch (error: any) {
@@ -59,7 +62,9 @@ export class AccountController {
     try {
       const accountId: number = Number(req.params.id)
 
-      await this.deleteAccountUseCase.execute(accountId)
+      const authenticatedUser: signInSummary = req.user as signInSummary
+
+      await this.deleteAccountUseCase.execute(accountId, authenticatedUser.id)
       successResponseHttp<number>(res, { statusCode: successStatusCodes.NO_CONTENT, data: accountId, message: 'account successfully deleted' })
     } catch (error: any) {
       void errorResponseHttp(res, error)

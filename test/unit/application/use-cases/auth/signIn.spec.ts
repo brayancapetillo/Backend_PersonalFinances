@@ -125,7 +125,7 @@ describe('signIn use case', (): void => {
       expect.fail('Expected error not thrown')
     } catch (error: any) {
       expect(error).to.instanceOf(HttpError)
-      expect((error as HttpError).status).to.be.equal(clientErrorStatusCodes.UNAUTHORIZED)
+      expect((error as HttpError).status).to.be.equal(clientErrorStatusCodes.FORBIDDEN)
       expect((error as HttpError).message).to.be.equal('user not found')
     }
   })

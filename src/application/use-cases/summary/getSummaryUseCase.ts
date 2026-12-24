@@ -60,15 +60,15 @@ export class GetSummaryUseCase {
     const expense: number = this.sum(current, false)
 
     const totals: periodTotalsDTO = {
-      income: income,
-      expense: expense,
+      income,
+      expense,
       net: this.round(income - expense),
       previousIncome: this.sum(previous, true),
       previousExpense: this.sum(previous, false)
     }
 
     return {
-      totals: totals,
+      totals,
       byCategory: this.groupByCategory(current),
       flow: this.buildFlow(transactions, from)
     }
@@ -130,7 +130,7 @@ export class GetSummaryUseCase {
 
     for (let offset = FLOW_MONTHS - 1; offset >= 0; offset--) {
       const month: string = this.monthKey(this.startOfMonth(from, -offset))
-      points.set(month, { month: month, income: 0, expense: 0 })
+      points.set(month, { month, income: 0, expense: 0 })
     }
 
     for (const item of transactions) {

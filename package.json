@@ -8,6 +8,7 @@
     "lint": "eslint .",
     "format": "eslint \"{src,prisma,test}/**/*.ts\" --fix",
     "tsc": "tsc",
+    "typecheck": "tsc --noEmit",
     "test:dev": "cross-env NODE_ENV=development mocha",
     "test:unit": "cross-env NODE_ENV=development mocha --no-config --timeout 5000 -r ts-node/register -r tsconfig-paths/register \"test/unit/{application,infrastructure,presentation}/**/*.spec.ts\"",
     "prepare": "husky"

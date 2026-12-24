@@ -217,7 +217,8 @@ describe(chalk.hex('#c6a363').bold('Account controller tests 🧑‍⚖️'), ()
     beforeEach((): void => {
       // Mock to request
       req = {
-        params: { id: String(accountInstance.id) }
+        params: { id: String(accountInstance.id) },
+        user: { id: accountInstance.idUser }
       }
     })
 
@@ -232,7 +233,7 @@ describe(chalk.hex('#c6a363').bold('Account controller tests 🧑‍⚖️'), ()
 
       await accountController.getAccount(req as Request, res as Response)
 
-      expect(getAccountUseCaseStub.execute.calledOnce).to.be.true
+      expect(getAccountUseCaseStub.execute.calledOnceWith(accountInstance.id, accountInstance.idUser)).to.be.true
       expect(successResponseStub.calledOnce).to.be.true
       expect(successResponseStub.calledOnceWith(sinon.match(res),
         {
@@ -371,7 +372,8 @@ describe(chalk.hex('#c6a363').bold('Account controller tests 🧑‍⚖️'), ()
     beforeEach((): void => {
       // Mock to request
       req = {
-        params: { id: String(accountInstance.id) }
+        params: { id: String(accountInstance.id) },
+        user: { id: accountInstance.idUser }
       }
     })
 
@@ -386,7 +388,7 @@ describe(chalk.hex('#c6a363').bold('Account controller tests 🧑‍⚖️'), ()
 
       await accountController.deleteAccount(req as Request, res as Response)
 
-      expect(deleteAccountUseCaseStub.execute.calledOnce).to.be.true
+      expect(deleteAccountUseCaseStub.execute.calledOnceWith(accountInstance.id, accountInstance.idUser)).to.be.true
       expect(errorResponseStub.notCalled).to.be.true
       expect(successResponseStub.calledOnce).to.be.true
       expect(successResponseStub.calledOnceWith(sinon.match(res),

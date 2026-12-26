@@ -152,6 +152,45 @@ export class UserPFPrismaRepository implements UserPFRepository {
   }
 
   /**
+   * Counts a try to sign in. It is counted before the password is checked and
+   * the limit goes in the `where`: many tries sent at once cannot get past it.
+   *
+   * @param {number} id - The ID of the UserPF signing in.
+   * @param {number} limit - Tries allowed in a row.
+   * @returns {Promise<boolean>} False when there are none left.
+   */
+  public async countSignInAttempt (id: number, limit: number): Promise<boolean> {
+    const { count } = await this.prisma.userPF.updateMany({
+      where: { id, failedAttempts: { lt: limit } },
+      data: { failedAttempts: { increment: 1 } }
+    })
+
+    return count > 0
+  }
+
+  /**
+   * Locks a UserPF. The count starts over, so when the time is up there is a
+   * full set of tries again.
+   *
+   * @param {number} id - The ID of the UserPF to lock.
+   * @param {Date} until - Moment it opens again.
+   * @returns {Promise<void>}
+   */
+  public async lock (id: number, until: Date): Promise<void> {
+    await this.prisma.userPF.update({ where: { id }, data: { lockedUntil: until, failedAttempts: 0 } })
+  }
+
+  /**
+   * Forgets the wrong passwords of a UserPF.
+   *
+   * @param {number} id - The ID of the UserPF that got in.
+   * @returns {Promise<void>}
+   */
+  public async clearSignInAttempts (id: number): Promise<void> {
+    await this.prisma.userPF.update({ where: { id }, data: { failedAttempts: 0, lockedUntil: null } })
+  }
+
+  /**
    * Finds all accounts related to a specific UserPF by their user ID.
    *
    * @param {number} idUser - The ID of the UserPF to find associated accounts.
@@ -194,7 +233,10 @@ export class UserPFPrismaRepository implements UserPFRepository {
       prismaUserPF.city,
       prismaUserPF.state,
       prismaUserPF.zipCode,
-      prismaUserPF.photo
+      prismaUserPF.photo,
+      prismaUserPF.failedAttempts,
+      prismaUserPF.lockedUntil,
+      prismaUserPF.sessionsValidFrom
     )
   }
 }

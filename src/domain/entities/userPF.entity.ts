@@ -9,7 +9,7 @@
 export type userPFOptionalData = 'street' | 'neighborhood' | 'city' | 'state' | 'zipCode' | 'photo'
 
 /** What protects the sign in. It never leaves the server. */
-export type userPFSecurityData = 'failedAttempts' | 'lockedUntil' | 'sessionsValidFrom'
+export type userPFSecurityData = 'failedAttempts' | 'lockedUntil' | 'sessionsValidFrom' | 'twoFactorSecret' | 'twoFactorEnabled' | 'twoFactorLastStep'
 
 /**
  * UserPF class
@@ -43,6 +43,12 @@ export class UserPF {
     /** Nobody gets in before this moment. */
     public lockedUntil: Date | null = null,
     /** Sessions opened before this moment are no longer renewed. */
-    public sessionsValidFrom: Date | null = null
+    public sessionsValidFrom: Date | null = null,
+    /** Secret shared with the authenticator app, encrypted. */
+    public twoFactorSecret: string | null = null,
+    /** Whether signing in also asks for a code. */
+    public twoFactorEnabled: boolean = false,
+    /** Last period whose code was used, so none works twice. */
+    public twoFactorLastStep: number | null = null
   ) {}
 }

@@ -226,6 +226,11 @@ describe(chalk.hex('#c6a363').bold('Auth endpoints tests 🛤️'), () => {
   describe('POST /auth/signIn', (): void => {
     let requestBody: signInDTO = signInMock
 
+    // Signing in asks for a confirmed email
+    before(async (): Promise<void> => {
+      await prisma.userPF.update({ where: { id: idUser }, data: { verify: true } })
+    })
+
     /**
      * Setup the Sinon sandbox before each test.
      */
@@ -282,13 +287,13 @@ describe(chalk.hex('#c6a363').bold('Auth endpoints tests 🛤️'), () => {
 
       // Verify response headers
       expect(response.headers['content-type']).to.include('application/json')
-      expect(response.status).to.equal(clientErrorStatusCodes.UNAUTHORIZED)
+      expect(response.status).to.equal(clientErrorStatusCodes.FORBIDDEN)
 
       // Verify response body
       const { body } = response
       expect(body).to.have.property('success', false)
       expect(body).to.have.property('error')
-      expect(body).to.have.property('message', 'user not found')
+      expect(body).to.have.property('message', 'incorrect email or password')
     })
 
     /**
@@ -309,7 +314,7 @@ describe(chalk.hex('#c6a363').bold('Auth endpoints tests 🛤️'), () => {
       const { body } = response
       expect(body).to.have.property('success', false)
       expect(body).to.have.property('error')
-      expect(body).to.have.property('message', 'incorrect password')
+      expect(body).to.have.property('message', 'incorrect email or password')
     })
 
     /**

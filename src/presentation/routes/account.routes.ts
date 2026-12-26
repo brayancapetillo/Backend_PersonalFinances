@@ -33,7 +33,7 @@ router.post('/', [verifyAuth, dataUserBody], validateSchema(createAccountSchema)
 
 router.get('/:id', verifyAuth, validateParamsSchema(accountIdSchema), accountController.getAccount.bind(accountController))
 
-router.put('/', verifyAuth, validateSchema(updateAccountSchema), accountController.updateAccount.bind(accountController))
+router.put('/:id', verifyAuth, validateParamsSchema(accountIdSchema), validateSchema(updateAccountSchema), accountController.updateAccount.bind(accountController))
 
 router.delete('/:id', verifyAuth, validateParamsSchema(accountIdSchema), accountController.deleteAccount.bind(accountController))
 

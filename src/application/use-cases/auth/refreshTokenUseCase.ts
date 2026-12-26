@@ -8,7 +8,6 @@
 
 // -DTO imports
 import { refreshTokenDTO, refreshTokenPayload, tokenSummary } from '@application/dtos/auth/refreshToken.dto'
-import { signInSummary } from '@application/dtos/auth/signIn.dto'
 
 // -Entity's import
 import { UserPF } from '@domain/entities/userPF.entity'
@@ -60,12 +59,6 @@ export class RefreshTokenUseCase {
     const isClosed: boolean = user?.sessionsValidFrom != null && decodedRefreshToken.iat * 1000 < user.sessionsValidFrom.getTime()
     if (user === null || isClosed) throw new HttpError(clientErrorStatusCodes.UNAUTHORIZED, 'invalid refresh token')
 
-    const payload: signInSummary = { id: user.id, name: user.name }
-    const newAccessToken = this.tokenService.generateAccessToken(payload)
-    const newRefreshToken = this.tokenService.generateRefreshToken(payload)
-
-    const newTokens: tokenSummary = { accessToken: newAccessToken, refreshToken: newRefreshToken }
-
-    return newTokens
+    return this.tokenService.createSession(user, decodedRefreshToken.isRemembered)
   }
 }

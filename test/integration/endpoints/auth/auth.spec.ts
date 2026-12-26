@@ -40,7 +40,7 @@ import chalk from 'chalk'
 import Sinon from 'sinon'
 
 // -DTO's import
-import { refreshTokenDTO, tokenSummary } from '@application/dtos/auth/refreshToken.dto'
+import { sessionDTO } from '@application/dtos/auth/refreshToken.dto'
 import { userSummaryDTO } from '@application/dtos/userPF/userSummary'
 import { signUpDTO } from '@application/dtos/auth/signUp.dto'
 import { signInDTO } from '@application/dtos/auth/signIn.dto'
@@ -172,9 +172,9 @@ describe(chalk.hex('#c6a363').bold('Auth endpoints tests 🛤️'), () => {
     })
 
     /**
-     * Test error handling for invalid request body.
+     * Test error handling when the request carries no session.
      *
-     * @returns {Promise<void>}s
+     * @returns {Promise<void>}
      */
     it('should return an error if request body is invalid', async (): Promise<void> => {
       // Make the HTTP request to the signUp endpoint
@@ -268,11 +268,11 @@ describe(chalk.hex('#c6a363').bold('Auth endpoints tests 🛤️'), () => {
       expect(body).to.have.property('data')
       expect(body).to.have.property('message', 'SUCCESSFUL SIGNIN')
 
-      const data: tokenSummary = body.data
+      const data: sessionDTO = body.data
 
-      // Validate returned data properties
-      expect(data).to.have.property('accessToken')
-      expect(data).to.have.property('refreshToken')
+      // Validate returned data properties: the refresh token only travels in its cookie
+      expect(data).to.have.all.keys('accessToken', 'expiresAt')
+      expect(response.headers['set-cookie'][0]).to.match(/^session=.+HttpOnly/)
     })
 
     /**
@@ -318,9 +318,9 @@ describe(chalk.hex('#c6a363').bold('Auth endpoints tests 🛤️'), () => {
     })
 
     /**
-     * Test error handling for invalid request body.
+     * Test error handling when the request carries no session.
      *
-     * @returns {Promise<void>}s
+     * @returns {Promise<void>}
      */
     it('should return an error if request body is invalid', async (): Promise<void> => {
       // Make the HTTP request to the signIn endpoint
@@ -369,7 +369,7 @@ describe(chalk.hex('#c6a363').bold('Auth endpoints tests 🛤️'), () => {
 
   describe('POST /auth/refreshToken', (): void => {
     let tokenService: TokenService
-    let requestBody: refreshTokenDTO = { refreshToken: '' }
+    let refreshToken: string = ''
 
     /**
      * Mock DTO for user summary.
@@ -391,8 +391,7 @@ describe(chalk.hex('#c6a363').bold('Auth endpoints tests 🛤️'), () => {
      */
     beforeEach((): void => {
       sandbox = Sinon.createSandbox()
-      requestBody.refreshToken = tokenService.generateRefreshToken({ id: userSummary.id, name: userSummary.name })
-      requestBody = { ...requestBody }
+      refreshToken = tokenService.generateRefreshToken({ id: userSummary.id, name: userSummary.name })
     })
 
     /**
@@ -411,7 +410,7 @@ describe(chalk.hex('#c6a363').bold('Auth endpoints tests 🛤️'), () => {
      */
     it('should successful refresh tokens', async (): Promise<void> => {
       // Make the HTTP request to the refreshToken endpoint
-      const response = await chai.request(app).post('/_api/v/auth/refreshToken').send(requestBody)
+      const response = await chai.request(app).post('/_api/v/auth/refreshToken').set('Cookie', `session=${refreshToken}`)
 
       // Verify response headers
       expect(response.headers['content-type']).to.include('application/json')
@@ -423,11 +422,11 @@ describe(chalk.hex('#c6a363').bold('Auth endpoints tests 🛤️'), () => {
       expect(body).to.have.property('data')
       expect(body).to.have.property('message', 'TOKEN SUCCESSFULLY REFRESH')
 
-      const data: tokenSummary = body.data
+      const data: sessionDTO = body.data
 
-      // Validate returned data properties
-      expect(data).to.have.property('accessToken')
-      expect(data).to.have.property('refreshToken')
+      // Validate returned data properties: the refresh token only travels in its cookie
+      expect(data).to.have.all.keys('accessToken', 'expiresAt')
+      expect(response.headers['set-cookie'][0]).to.match(/^session=.+HttpOnly/)
     })
 
     /**
@@ -437,8 +436,8 @@ describe(chalk.hex('#c6a363').bold('Auth endpoints tests 🛤️'), () => {
      */
     it('should return an error if the refresh token is invalid', async (): Promise<void> => {
       // Make the HTTP request to the refreshToken endpoint
-      requestBody.refreshToken = 'invalidToken'
-      const response = await chai.request(app).post('/_api/v/auth/refreshToken').send(requestBody)
+      refreshToken = 'invalidToken'
+      const response = await chai.request(app).post('/_api/v/auth/refreshToken').set('Cookie', `session=${refreshToken}`)
 
       // Verify response headers
       expect(response.headers['content-type']).to.include('application/json')
@@ -452,31 +451,23 @@ describe(chalk.hex('#c6a363').bold('Auth endpoints tests 🛤️'), () => {
     })
 
     /**
-     * Test error handling for invalid request body.
+     * Test error handling when the request carries no session.
      *
-     * @returns {Promise<void>}s
+     * @returns {Promise<void>}
      */
-    it('should return an error if request body is invalid', async (): Promise<void> => {
+    it('should return an error if there is no session', async (): Promise<void> => {
       // Make the HTTP request to the refreshToken endpoint
-      const response = await chai.request(app).post('/_api/v/auth/refreshToken').send({})
+      const response = await chai.request(app).post('/_api/v/auth/refreshToken')
 
       // Verify response headers
       expect(response.headers['content-type']).to.include('application/json')
-      expect(response.status).to.equal(clientErrorStatusCodes.BAD_REQUEST)
+      expect(response.status).to.equal(clientErrorStatusCodes.UNAUTHORIZED)
 
       // Verify response body
       const { body } = response
       expect(body).to.have.property('success', false)
       expect(body).to.have.property('error')
-      expect(body.error.issues).to.be.an('array')
-
-      body.error.issues.forEach((error: ZodIssue) => {
-        expect(error).to.have.property('code')
-        expect(error).to.have.property('expected')
-        expect(error).to.have.property('received')
-        expect(error).to.have.property('path')
-        expect(error).to.have.property('message')
-      })
+      expect(body).to.have.property('message', 'invalid refresh token')
     })
 
     /**
@@ -487,7 +478,7 @@ describe(chalk.hex('#c6a363').bold('Auth endpoints tests 🛤️'), () => {
     it('should return an error if an internal server error occurs', async (): Promise<void> => {
       sandbox.stub(TokenService.prototype, 'generateAccessToken').throws(new Error('internal server error test'))
       // Make the HTTP request to the refreshToken endpoint
-      const response = await chai.request(app).post('/_api/v/auth/refreshToken').send(requestBody)
+      const response = await chai.request(app).post('/_api/v/auth/refreshToken').set('Cookie', `session=${refreshToken}`)
 
       // Verify response headers
       expect(response.headers['content-type']).to.include('application/json')

@@ -32,16 +32,21 @@ export class UpdateAccountUseCase {
   /**
    * @method execute
    * @description Executes the use case to update an account.
-   * Validates the account's existence, checks for conflicts, and applies the updates.
+   * Validates the account's existence and owner, checks for conflicts, and applies the updates.
+   *
+   * Only what came in the request is written: the balance also changes with every
+   * movement, and writing back the one just read would undo one made meanwhile.
    *
    * @param {number} accountId - The unique identifier of the account to be updated.
+   * @param {number} idUser - The caller, taken from the access token.
    * @param {updateAccountDTO} updateAccountDTO - The data transfer object containing the account updates.
    * @returns {Promise<Account>} A promise that resolves with the updated account.
-   * @throws {HttpError} Throws an error if the account is not found or if there are conflicts with the account number.
+   * @throws {HttpError} Throws an error if the account is not found, belongs to somebody else, or if there are conflicts with the account number.
    */
-  public async execute (accountId: number, updateAccountDTO: updateAccountDTO): Promise<Account> {
+  public async execute (accountId: number, idUser: number, updateAccountDTO: updateAccountDTO): Promise<Account> {
     const account: Account | null = await this.AccountRepository.findById(accountId)
     if (account === null) throw new HttpError(clientErrorStatusCodes.NOT_FOUND, 'account not found')
+    if (account.idUser !== idUser) throw new HttpError(clientErrorStatusCodes.FORBIDDEN, 'the account does not belong to the authenticated user')
 
     if (updateAccountDTO.accountNumber !== undefined) {
       const existAccountNumber: Account | null = await this.AccountRepository.findByAccountNumber(updateAccountDTO.accountNumber)
@@ -49,11 +54,11 @@ export class UpdateAccountUseCase {
     }
 
     const dataUpdateAccount: updateAccountDTO = {
-      name: updateAccountDTO.name ?? account.name,
-      idBank: updateAccountDTO.idBank ?? account.idBank,
-      idAccountType: updateAccountDTO.idAccountType ?? account.idAccountType,
-      balance: updateAccountDTO.balance ?? account.balance,
-      accountNumber: updateAccountDTO.accountNumber ?? account.accountNumber,
+      name: updateAccountDTO.name,
+      idBank: updateAccountDTO.idBank,
+      idAccountType: updateAccountDTO.idAccountType,
+      balance: updateAccountDTO.balance,
+      accountNumber: updateAccountDTO.accountNumber,
       updatedAt: new Date()
     }
 

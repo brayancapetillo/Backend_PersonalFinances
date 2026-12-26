@@ -11,6 +11,8 @@ import { Router } from 'express'
 import prisma from '@infrastructure/database/prisma/prismaClient'
 import { TransactionPFPrismaRepository } from '@infrastructure/repositories/prisma/transactionPF/transactionPFPrismaRepository'
 import { AccountPrismaRepository } from '@infrastructure/repositories/prisma/account/accountPrismaRepository'
+import { CategoryPrismaRepository } from '@infrastructure/repositories/prisma/category/categoryPrismaRepository'
+import { TransactionTypePrismaRepository } from '@infrastructure/repositories/prisma/transactionType/transactionTypePrismaRepository'
 
 // -Controller's import
 import { TransactionPFController } from '@presentation/controllers/transactionPF.controller'
@@ -18,33 +20,64 @@ import { TransactionPFController } from '@presentation/controllers/transactionPF
 // -Middleware's import
 import { verifyAuth } from '@presentation/middlewares/jwt/verifyAuth'
 
+// -Service's import
+import { MovementAccess } from '@application/services/movement/movementAccess'
+
 // -Use Case's imports
 import { CreateTransactionPFUseCase } from '@application/use-cases/TransactionPF/createcreateTransactionPFUseCase'
+import { DeleteTransactionPFUseCase } from '@application/use-cases/TransactionPF/deleteTransactionPFUseCase'
 import { GetTransactionsPFUseCase } from '@application/use-cases/TransactionPF/getTransactionsPFUseCase'
+import { UpdateTransactionPFUseCase } from '@application/use-cases/TransactionPF/updateTransactionPFUseCase'
 
 // -Validation schema's imports
 import { createTransactionPFSchema } from '@presentation/middlewares/validators/schemas/transactionPF/createTransactionPFValidation'
 import { getTransactionsSchema } from '@presentation/middlewares/validators/schemas/transactionPF/getTransactionsValidation'
+import { recordIdSchema } from '@presentation/middlewares/validators/schemas/shared/recordIdValidation'
 import { validateSchema } from '@presentation/middlewares/validators/validationMiddleware'
+import { validateParamsSchema } from '@presentation/middlewares/validators/validationParamsMiddleware'
 import { validateQuerySchema } from '@presentation/middlewares/validators/validationQueryMiddleware'
 
 // Create an instance of the Express router
 const router = Router()
 
-// Create repository instances
+// Create repository instance
 const transactionPFPrismaRepository = new TransactionPFPrismaRepository(prisma)
-const accountPrismaRepository = new AccountPrismaRepository(prisma)
+
+// Create the service that checks what a movement points at
+const movementAccess = new MovementAccess(
+  new AccountPrismaRepository(prisma),
+  new CategoryPrismaRepository(prisma),
+  new TransactionTypePrismaRepository(prisma)
+)
 
 // Create use case instances
-const createTransactionPFUseCase = new CreateTransactionPFUseCase(transactionPFPrismaRepository, accountPrismaRepository)
+const createTransactionPFUseCase = new CreateTransactionPFUseCase(transactionPFPrismaRepository, movementAccess)
 const getTransactionsPFUseCase = new GetTransactionsPFUseCase(transactionPFPrismaRepository)
+const updateTransactionPFUseCase = new UpdateTransactionPFUseCase(transactionPFPrismaRepository, movementAccess)
+const deleteTransactionPFUseCase = new DeleteTransactionPFUseCase(transactionPFPrismaRepository)
 
 // Create controller instance
-const transactionPFController = new TransactionPFController(createTransactionPFUseCase, getTransactionsPFUseCase)
+const transactionPFController = new TransactionPFController(
+  createTransactionPFUseCase,
+  getTransactionsPFUseCase,
+  updateTransactionPFUseCase,
+  deleteTransactionPFUseCase
+)
 
 router.get('/', verifyAuth, validateQuerySchema(getTransactionsSchema), transactionPFController.getTransactions.bind(transactionPFController))
 
 router.post('/', verifyAuth, validateSchema(createTransactionPFSchema), transactionPFController.createTransactionPF.bind(transactionPFController))
+
+// The body is the same one that creates it: editing sends the whole transaction
+router.put(
+  '/:id',
+  verifyAuth,
+  validateParamsSchema(recordIdSchema),
+  validateSchema(createTransactionPFSchema),
+  transactionPFController.updateTransactionPF.bind(transactionPFController)
+)
+
+router.delete('/:id', verifyAuth, validateParamsSchema(recordIdSchema), transactionPFController.deleteTransactionPF.bind(transactionPFController))
 
 // Export the configured router
 export { router }

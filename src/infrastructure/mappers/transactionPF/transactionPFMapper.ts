@@ -20,6 +20,7 @@ export function toDomainTransactionPF (prismaTransactionPF: (prismaTransactionPF
     prismaTransactionPF.description,
     prismaTransactionPF.createdAt,
     prismaTransactionPF.category !== undefined ? toDomainCategory(prismaTransactionPF.category) : undefined,
-    prismaTransactionPF.account !== undefined ? toDomainAccount(prismaTransactionPF.account) : undefined
+    prismaTransactionPF.account !== undefined ? toDomainAccount(prismaTransactionPF.account) : undefined,
+    prismaTransactionPF.movesBalance
   )
 }

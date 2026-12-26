@@ -36,6 +36,7 @@ export const conenv: Iconenv = {
   BCRYPT_SALT_ROUNDS: parseInt(process.env.BCRYPT_SALT_ROUNDS ?? ''),
   ACCESS_TOKEN_SECRET: process.env.ACCESS_TOKEN_SECRET ?? '',
   REFRESH_TOKEN_SECRET: process.env.REFRESH_TOKEN_SECRET ?? '',
+  TWO_FACTOR_KEY: process.env.TWO_FACTOR_KEY ?? '',
   APP_URL: (process.env.APP_URL ?? 'http://localhost:4200').replace(/\/+$/, ''),
   SMTP_HOST: process.env.SMTP_HOST ?? '',
   SMTP_PORT: parseInt(process.env.SMTP_PORT ?? '587'),

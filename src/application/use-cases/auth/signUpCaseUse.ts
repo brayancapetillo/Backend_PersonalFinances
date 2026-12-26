@@ -1,14 +1,14 @@
 /**
  * @file signUpUseCase.ts
  * @description This use case handles the user registration process.
- * It includes validation for existing email and phone number and hashes the password.
+ * It includes validation for existing email and phone number, hashes the password
+ * and sends the email that confirms the address.
  *
  * @module UseCases/Auth
  */
 
-// -DTO imports
-import { userSummaryDTO } from '@application/dtos/userPF/userSummary'
-import { signUpDTO } from '@application/dtos/auth/signUp.dto'
+// -DTO import
+import { signUpDTO, signUpResultDTO } from '@application/dtos/auth/signUp.dto'
 
 // -Entity's import
 import { UserPF } from '@domain/entities/userPF.entity'
@@ -17,6 +17,7 @@ import { UserPF } from '@domain/entities/userPF.entity'
 import { UserPFPrismaRepository } from '@infrastructure/repositories/prisma/userPF/userPFPrismaRepository'
 
 // -Services imports
+import { AccountMailer } from '@application/services/auth/accountMailer'
 import { BcryptService } from '@infrastructure/services/auth/bcrypt.service'
 
 // -Utility imports for HTTP responses and error handling
@@ -36,20 +37,22 @@ export class SignUpUseCase {
    *
    * @param UserPFRepository - An instance of UserPFPrismaRepository for database operations.
    * @param bcryptService - An instance of BcryptService for password hashing.
+   * @param accountMailer - Sends the link that confirms the email.
    */
   constructor (
     private readonly UserPFRepository: UserPFPrismaRepository,
-    private readonly bcryptService: BcryptService
+    private readonly bcryptService: BcryptService,
+    private readonly accountMailer: AccountMailer
   ) {}
 
   /**
    * Executes the sign-up process.
    *
    * @param signUpDTO - The data transfer object containing user registration details.
-   * @returns A promise that resolves to a userSummaryDTO containing the registered user's details.
+   * @returns A promise that resolves to the registered user's details and whether the email went out.
    * @throws HttpError if the email or phone number is already registered.
    */
-  public async execute (signUpDTO: signUpDTO): Promise<userSummaryDTO> {
+  public async execute (signUpDTO: signUpDTO): Promise<signUpResultDTO> {
     const existEmail: UserPF | null = await this.UserPFRepository.findByEmail(signUpDTO.email)
     if (existEmail !== null) throw new HttpError(clientErrorStatusCodes.CONFLICT, 'email address is already registered')
 
@@ -63,7 +66,7 @@ export class SignUpUseCase {
     const user: UserPF = new UserPF(
       0,
       signUpDTO.email,
-      signUpDTO.name,
+      signUpDTO.name.trim(),
       signUpDTO.lastName,
       signUpDTO.birthday,
       signUpDTO.phone,
@@ -77,7 +80,7 @@ export class SignUpUseCase {
 
     const createdUser: UserPF = await this.UserPFRepository.create(user)
 
-    const dataUser: userSummaryDTO = {
+    const dataUser: signUpResultDTO = {
       id: createdUser.id,
       email: createdUser.email,
       name: createdUser.name,
@@ -88,7 +91,8 @@ export class SignUpUseCase {
       idLenguage: createdUser.idLenguage,
       verify: createdUser.verify,
       createdAt: createdUser.createdAt,
-      updatedAt: createdUser.updatedAt
+      updatedAt: createdUser.updatedAt,
+      emailSent: await this.accountMailer.sendLink(createdUser, 'verifyEmail')
     }
 
     return dataUser

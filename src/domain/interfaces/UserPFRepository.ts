@@ -30,5 +30,11 @@ export interface UserPFRepository {
   updatePhoto: (id: number, photo: string | null) => Promise<UserPF>
   findSexes: () => Promise<Sex[]>
   updatePassword: (id: number, hashedPassword: string) => Promise<void>
+  /** Counts a try before its password is checked; false when there are none left. */
+  countSignInAttempt: (id: number, limit: number) => Promise<boolean>
+  /** Lets nobody in until a moment, and starts counting again. */
+  lock: (id: number, until: Date) => Promise<void>
+  /** Forgets the wrong passwords. */
+  clearSignInAttempts: (id: number) => Promise<void>
   findAccountsByUserId: (userId: number) => Promise<Account[]>
 }

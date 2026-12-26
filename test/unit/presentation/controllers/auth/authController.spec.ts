@@ -42,6 +42,9 @@ import { signUpDTO } from '@application/dtos/auth/signUp.dto'
 // -Use Case's import
 import { RefreshTokenUseCase } from '@application/use-cases/auth/refreshTokenUseCase'
 import { SignUpUseCase } from '@application/use-cases/auth/signUpCaseUse'
+import { ResetPasswordUseCase } from '@application/use-cases/auth/resetPasswordUseCase'
+import { SendAccountLinkUseCase } from '@application/use-cases/auth/sendAccountLinkUseCase'
+import { VerifyEmailUseCase } from '@application/use-cases/auth/verifyEmailUseCase'
 import { SignInUseCase } from '@application/use-cases/auth/signInUseCase'
 
 // -Controller's import
@@ -71,6 +74,9 @@ describe(chalk.hex('#c6a363').bold('Auth controller tests 🧑‍⚖️'), (): v
   let signUpUseCaseStub: Sinon.SinonStubbedInstance<SignUpUseCase>
   let signInUseCaseStub: Sinon.SinonStubbedInstance<SignInUseCase>
   let refreshTokenUseCaseStub: Sinon.SinonStubbedInstance<RefreshTokenUseCase>
+  let sendAccountLinkUseCaseStub: Sinon.SinonStubbedInstance<SendAccountLinkUseCase>
+  let verifyEmailUseCaseStub: Sinon.SinonStubbedInstance<VerifyEmailUseCase>
+  let resetPasswordUseCaseStub: Sinon.SinonStubbedInstance<ResetPasswordUseCase>
   let req: Partial<Request>
   let res: Partial<Response>
   let successResponseStub: Sinon.SinonStub
@@ -92,12 +98,17 @@ describe(chalk.hex('#c6a363').bold('Auth controller tests 🧑‍⚖️'), (): v
     // Create stub for the refreshTokenUseCase
     refreshTokenUseCaseStub = Sinon.createStubInstance(RefreshTokenUseCase)
 
+    // Create stubs for the use cases of the links sent by email
+    sendAccountLinkUseCaseStub = Sinon.createStubInstance(SendAccountLinkUseCase)
+    verifyEmailUseCaseStub = Sinon.createStubInstance(VerifyEmailUseCase)
+    resetPasswordUseCaseStub = Sinon.createStubInstance(ResetPasswordUseCase)
+
     // Create stub for success and error response handdles
     successResponseStub = Sinon.stub(successResponseHttp, 'successResponseHttp')
     errorResponseStub = Sinon.stub(errorResponseHttp, 'errorResponseHttp')
 
     // Create AuthController
-    authController = new AuthController(signUpUseCaseStub, signInUseCaseStub, refreshTokenUseCaseStub)
+    authController = new AuthController(signUpUseCaseStub, signInUseCaseStub, refreshTokenUseCaseStub, sendAccountLinkUseCaseStub, verifyEmailUseCaseStub, resetPasswordUseCaseStub)
 
     // Mock to response
     res = {
@@ -146,7 +157,7 @@ describe(chalk.hex('#c6a363').bold('Auth controller tests 🧑‍⚖️'), (): v
      * @returns {Promise<void>}
      */
     it('should respond with status 201 and user data when sign up is successful', async (): Promise<void> => {
-      signUpUseCaseStub.execute.resolves(userSummary)
+      signUpUseCaseStub.execute.resolves({ ...userSummary, emailSent: true })
 
       await authController.signUp(req as Request, res as Response)
 
@@ -155,7 +166,7 @@ describe(chalk.hex('#c6a363').bold('Auth controller tests 🧑‍⚖️'), (): v
       expect(successResponseStub.calledOnceWith(Sinon.match(res),
         {
           statusCode: successStatusCodes.CREATED,
-          data: userSummary,
+          data: { ...userSummary, emailSent: true },
           message: 'user successfully created'
         }
       )).to.be.true
@@ -319,8 +330,8 @@ describe(chalk.hex('#c6a363').bold('Auth controller tests 🧑‍⚖️'), (): v
      * @returns {Promise<void>}
      */
     it('should respond with status 200 and return refresh tokens', async (): Promise<void> => {
-      refreshTokenUseCaseStub.execute.returns(refreshTokensMock)
-      tokenServiceStub.verifyRefreshToken.returns(signInSummary)
+      refreshTokenUseCaseStub.execute.resolves(refreshTokensMock)
+      tokenServiceStub.verifyRefreshToken.returns({ ...signInSummary, iat: 0 })
 
       await authController.refreshToken(req as Request, res as Response)
 
@@ -370,6 +381,32 @@ describe(chalk.hex('#c6a363').bold('Auth controller tests 🧑‍⚖️'), (): v
       expect(successResponseStub.notCalled).to.be.true
       expect(errorResponseStub.calledOnce).to.be.true
       expect(errorResponseStub.calledOnceWith(Sinon.match(res), error)).to.be.true
+    })
+  })
+
+  describe('links sent by email', (): void => {
+    beforeEach((): void => {
+      req = { body: { email: signUpMock.email } }
+    })
+
+    it('should send each link with its own type', async (): Promise<void> => {
+      await authController.resendVerification(req as Request, res as Response)
+      await authController.forgotPassword(req as Request, res as Response)
+
+      expect(sendAccountLinkUseCaseStub.execute.args).to.deep.equal([[req.body, 'verifyEmail'], [req.body, 'resetPassword']])
+      expect(successResponseStub.calledTwice).to.be.true
+    })
+
+    it('should answer with the error of a link that is not good', async (): Promise<void> => {
+      const error = new HttpError(clientErrorStatusCodes.BAD_REQUEST, 'invalid or expired link')
+      verifyEmailUseCaseStub.execute.rejects(error)
+      resetPasswordUseCaseStub.execute.rejects(error)
+
+      await authController.verifyEmail(req as Request, res as Response)
+      await authController.resetPassword(req as Request, res as Response)
+
+      expect(errorResponseStub.alwaysCalledWith(Sinon.match(res), error)).to.be.true
+      expect(errorResponseStub.calledTwice).to.be.true
     })
   })
 })

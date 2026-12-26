@@ -1,0 +1,24 @@
+BEGIN TRY
+
+BEGIN TRAN;
+
+-- AlterTable
+ALTER TABLE [dbo].[userPF] ADD [city] NVARCHAR(100),
+[neighborhood] NVARCHAR(100),
+[photo] NVARCHAR(max),
+[state] NVARCHAR(100),
+[street] NVARCHAR(150),
+[zipCode] NVARCHAR(5);
+
+COMMIT TRAN;
+
+END TRY
+BEGIN CATCH
+
+IF @@TRANCOUNT > 0
+BEGIN
+    ROLLBACK TRAN;
+END;
+THROW
+
+END CATCH

@@ -35,7 +35,7 @@ import Sinon from 'sinon'
 
 // -DTO's import
 import { refreshTokenDTO, tokenSummary } from '@application/dtos/auth/refreshToken.dto'
-import { signInDTO, signInSummary } from '@application/dtos/auth/signIn.dto'
+import { signInDTO } from '@application/dtos/auth/signIn.dto'
 import { userSummaryDTO } from '@application/dtos/userPF/userSummary'
 import { signUpDTO } from '@application/dtos/auth/signUp.dto'
 
@@ -45,13 +45,11 @@ import { SignUpUseCase } from '@application/use-cases/auth/signUpCaseUse'
 import { ResetPasswordUseCase } from '@application/use-cases/auth/resetPasswordUseCase'
 import { SendAccountLinkUseCase } from '@application/use-cases/auth/sendAccountLinkUseCase'
 import { VerifyEmailUseCase } from '@application/use-cases/auth/verifyEmailUseCase'
+import { SignInTwoFactorUseCase } from '@application/use-cases/auth/signInTwoFactorUseCase'
 import { SignInUseCase } from '@application/use-cases/auth/signInUseCase'
 
 // -Controller's import
 import { AuthController } from '@presentation/controllers/auth.controller'
-
-// -Service's import
-import { TokenService } from '@infrastructure/services/jwt/token.service'
 
 // -Utility's import for HTTP responses and error handling
 import * as successResponseHttp from '@shared/utils/successResponseHttp'
@@ -63,20 +61,20 @@ import { clientErrorStatusCodes } from '@shared/constants/http/clientErroStatusC
 import { successStatusCodes } from '@shared/constants/http/successStatusCode'
 
 // -Mock's import
-import { tokenSummaryMock } from 'test/mocks/auth/tokenSummaryMock'
+import { tokenRefreshMock, tokenSummaryMock } from 'test/mocks/auth/tokenSummaryMock'
 import { userSummaryMock } from 'test/mocks/userPF/userSummaryMock'
 import { signUpMock } from 'test/mocks/auth/signUpMock'
 import { signInMock } from 'test/mocks/auth/signInMock'
 
 describe(chalk.hex('#c6a363').bold('Auth controller tests 🧑‍⚖️'), (): void => {
   let authController: AuthController
-  let tokenServiceStub: Sinon.SinonStubbedInstance<TokenService>
   let signUpUseCaseStub: Sinon.SinonStubbedInstance<SignUpUseCase>
   let signInUseCaseStub: Sinon.SinonStubbedInstance<SignInUseCase>
   let refreshTokenUseCaseStub: Sinon.SinonStubbedInstance<RefreshTokenUseCase>
   let sendAccountLinkUseCaseStub: Sinon.SinonStubbedInstance<SendAccountLinkUseCase>
   let verifyEmailUseCaseStub: Sinon.SinonStubbedInstance<VerifyEmailUseCase>
   let resetPasswordUseCaseStub: Sinon.SinonStubbedInstance<ResetPasswordUseCase>
+  let signInTwoFactorUseCaseStub: Sinon.SinonStubbedInstance<SignInTwoFactorUseCase>
   let req: Partial<Request>
   let res: Partial<Response>
   let successResponseStub: Sinon.SinonStub
@@ -86,9 +84,6 @@ describe(chalk.hex('#c6a363').bold('Auth controller tests 🧑‍⚖️'), (): v
    * Setup before each test case.
    */
   beforeEach((): void => {
-    // Create TokenService
-    tokenServiceStub = Sinon.createStubInstance(TokenService)
-
     // Create stub for the signUpUseCase
     signUpUseCaseStub = Sinon.createStubInstance(SignUpUseCase)
 
@@ -102,19 +97,22 @@ describe(chalk.hex('#c6a363').bold('Auth controller tests 🧑‍⚖️'), (): v
     sendAccountLinkUseCaseStub = Sinon.createStubInstance(SendAccountLinkUseCase)
     verifyEmailUseCaseStub = Sinon.createStubInstance(VerifyEmailUseCase)
     resetPasswordUseCaseStub = Sinon.createStubInstance(ResetPasswordUseCase)
+    signInTwoFactorUseCaseStub = Sinon.createStubInstance(SignInTwoFactorUseCase)
 
     // Create stub for success and error response handdles
     successResponseStub = Sinon.stub(successResponseHttp, 'successResponseHttp')
     errorResponseStub = Sinon.stub(errorResponseHttp, 'errorResponseHttp')
 
     // Create AuthController
-    authController = new AuthController(signUpUseCaseStub, signInUseCaseStub, refreshTokenUseCaseStub, sendAccountLinkUseCaseStub, verifyEmailUseCaseStub, resetPasswordUseCaseStub)
+    authController = new AuthController(signUpUseCaseStub, signInUseCaseStub, refreshTokenUseCaseStub, sendAccountLinkUseCaseStub, verifyEmailUseCaseStub, resetPasswordUseCaseStub, signInTwoFactorUseCaseStub)
 
     // Mock to response
     res = {
       status: Sinon.stub().returnsThis(),
       json: Sinon.stub().returnsThis(),
-      send: Sinon.stub().returnsThis()
+      send: Sinon.stub().returnsThis(),
+      cookie: Sinon.stub().returnsThis(),
+      clearCookie: Sinon.stub().returnsThis()
     }
   })
 
@@ -248,10 +246,34 @@ describe(chalk.hex('#c6a363').bold('Auth controller tests 🧑‍⚖️'), (): v
       expect(successResponseStub.calledOnceWith(Sinon.match(res),
         {
           statusCode: successStatusCodes.OK,
-          data: tokenSummary,
+          data: { accessToken: tokenSummaryMock.accessToken, expiresAt: tokenSummaryMock.expiresAt },
           message: 'successful signin'
         }
       )).to.be.true
+    })
+
+    it('should leave the refresh token in a cookie that the pages cannot read, and only there', async (): Promise<void> => {
+      const { refreshToken, expiresAt } = tokenSummary
+      signInUseCaseStub.execute.onFirstCall().resolves(tokenSummary)
+      signInUseCaseStub.execute.onSecondCall().resolves({ ...tokenSummary, isRemembered: true })
+
+      await authController.signIn(req as Request, res as Response)
+      await authController.signIn(req as Request, res as Response)
+
+      const [closed, remembered] = (res.cookie as Sinon.SinonStub).args
+      expect(closed[1]).to.equal(refreshToken)
+      expect(closed[2]).to.include({ httpOnly: true, sameSite: 'strict', expires: undefined })
+      expect(remembered[2]).to.include({ expires: expiresAt })
+      expect(JSON.stringify(successResponseStub.args[0][1])).to.not.include('refreshToken')
+    })
+
+    it('should not open the session while the code is missing', async (): Promise<void> => {
+      signInUseCaseStub.execute.resolves({ twoFactorToken: 'proof' })
+
+      await authController.signIn(req as Request, res as Response)
+
+      expect((res.cookie as Sinon.SinonStub).called).to.be.false
+      expect(successResponseStub.firstCall.args[1].data).to.deep.equal({ twoFactorToken: 'proof' })
     })
 
     /**
@@ -305,22 +327,13 @@ describe(chalk.hex('#c6a363').bold('Auth controller tests 🧑‍⚖️'), (): v
      *
      * @type {refreshTokenDTO}
      */
-    const refreshTokenDTO: refreshTokenDTO = refreshTokensMock
-
-    /**
-     * Mock DTO for user summary.
-     *
-     * @type {signInSummary}
-     */
-    const signInSummary: signInSummary = { id: userSummaryMock.id, name: userSummaryMock.name }
+    const refreshTokenDTO: refreshTokenDTO = tokenRefreshMock
 
     /**
      * Setup before each test case
      */
     beforeEach((): void => {
-      req = {
-        body: refreshTokenDTO
-      }
+      req = { cookies: { session: refreshTokenDTO.refreshToken } }
     })
 
     /**
@@ -331,16 +344,15 @@ describe(chalk.hex('#c6a363').bold('Auth controller tests 🧑‍⚖️'), (): v
      */
     it('should respond with status 200 and return refresh tokens', async (): Promise<void> => {
       refreshTokenUseCaseStub.execute.resolves(refreshTokensMock)
-      tokenServiceStub.verifyRefreshToken.returns({ ...signInSummary, iat: 0 })
 
       await authController.refreshToken(req as Request, res as Response)
 
-      expect(refreshTokenUseCaseStub.execute.calledOnceWith(req.body)).to.be.true
+      expect(refreshTokenUseCaseStub.execute.calledOnceWith({ refreshToken: refreshTokenDTO.refreshToken })).to.be.true
       expect(successResponseStub.calledOnce).to.be.true
       expect(successResponseStub.calledOnceWith(Sinon.match(res),
         {
           statusCode: successStatusCodes.OK,
-          data: refreshTokensMock,
+          data: { accessToken: tokenSummaryMock.accessToken, expiresAt: tokenSummaryMock.expiresAt },
           message: 'token successfully refresh'
         }
       )).to.be.true
@@ -358,7 +370,7 @@ describe(chalk.hex('#c6a363').bold('Auth controller tests 🧑‍⚖️'), (): v
 
       await authController.refreshToken(req as Request, res as Response)
 
-      expect(refreshTokenUseCaseStub.execute.calledOnceWith(req.body)).to.be.true
+      expect(refreshTokenUseCaseStub.execute.calledOnceWith({ refreshToken: refreshTokenDTO.refreshToken })).to.be.true
       expect(successResponseStub.notCalled).to.be.true
       expect(errorResponseStub.calledOnce).to.be.true
       expect(errorResponseStub.calledOnceWith(Sinon.match(res), error)).to.be.true
@@ -377,11 +389,23 @@ describe(chalk.hex('#c6a363').bold('Auth controller tests 🧑‍⚖️'), (): v
 
       await authController.refreshToken(req as Request, res as Response)
 
-      expect(refreshTokenUseCaseStub.execute.calledOnceWith(req.body)).to.be.true
+      expect(refreshTokenUseCaseStub.execute.calledOnceWith({ refreshToken: refreshTokenDTO.refreshToken })).to.be.true
       expect(successResponseStub.notCalled).to.be.true
       expect(errorResponseStub.calledOnce).to.be.true
       expect(errorResponseStub.calledOnceWith(Sinon.match(res), error)).to.be.true
     })
+  })
+
+  it('should drop a session that is no longer good, and keep it when the server fails', async (): Promise<void> => {
+    req = { cookies: {} }
+    refreshTokenUseCaseStub.execute.onFirstCall().rejects(new Error('database is down'))
+    refreshTokenUseCaseStub.execute.onSecondCall().rejects(new HttpError(clientErrorStatusCodes.UNAUTHORIZED, 'invalid refresh token'))
+
+    await authController.refreshToken(req as Request, res as Response)
+    expect((res.clearCookie as Sinon.SinonStub).called).to.be.false
+
+    await authController.refreshToken(req as Request, res as Response)
+    expect((res.clearCookie as Sinon.SinonStub).calledOnce).to.be.true
   })
 
   describe('links sent by email', (): void => {

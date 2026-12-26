@@ -4,7 +4,8 @@
  * @module Routes/ScheduledJob
  */
 
-// -Service's import
+// -Service's imports
+import { MovementAccess } from '@application/services/movement/movementAccess'
 import { ScheduledJobAccess } from '@application/services/scheduledJob/scheduledJobAccess'
 
 // -Use case's imports
@@ -39,9 +40,7 @@ const router = Router()
 const scheduledJobRepository = new ScheduledJobPrismaRepository(prisma)
 const scheduledJobAccess = new ScheduledJobAccess(
   scheduledJobRepository,
-  new AccountPrismaRepository(prisma),
-  new CategoryPrismaRepository(prisma),
-  new TransactionTypePrismaRepository(prisma)
+  new MovementAccess(new AccountPrismaRepository(prisma), new CategoryPrismaRepository(prisma), new TransactionTypePrismaRepository(prisma))
 )
 
 const scheduledJobController = new ScheduledJobController(

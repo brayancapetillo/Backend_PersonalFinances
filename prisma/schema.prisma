@@ -14,36 +14,43 @@ datasource db {
 }
 
 model userPF {
-  id                Int          @id @default(autoincrement())
-  email             String       @unique @db.NVarChar(255)
-  name              String       @db.NVarChar(255)
-  lastName          String?      @db.NVarChar(255)
+  id                Int            @id @default(autoincrement())
+  email             String         @unique @db.NVarChar(255)
+  name              String         @db.NVarChar(255)
+  lastName          String?        @db.NVarChar(255)
   birthday          DateTime?
-  phone             String?      @db.NVarChar(12)
+  phone             String?        @db.NVarChar(12)
   idSex             Int
   idLenguage        Int
-  street            String?      @db.NVarChar(150)
-  neighborhood      String?      @db.NVarChar(100)
-  city              String?      @db.NVarChar(100)
-  state             String?      @db.NVarChar(100)
-  zipCode           String?      @db.NVarChar(5)
-  photo             String?      @db.NVarChar(Max)
+  street            String?        @db.NVarChar(150)
+  neighborhood      String?        @db.NVarChar(100)
+  city              String?        @db.NVarChar(100)
+  state             String?        @db.NVarChar(100)
+  zipCode           String?        @db.NVarChar(5)
+  photo             String?        @db.NVarChar(Max)
   password          String
-  verify            Boolean      @default(false)
+  verify            Boolean        @default(false)
   /// Wrong passwords in a row since the last time the user got in
-  failedAttempts    Int          @default(0)
+  failedAttempts    Int            @default(0)
   /// Nobody gets in before this moment, not even with the right password
   lockedUntil       DateTime?
   /// Sessions opened before this moment are no longer renewed
   sessionsValidFrom DateTime?
-  createdAt         DateTime     @default(now())
-  updatedAt         DateTime     @updatedAt
-  sex               sex          @relation(fields: [idSex], references: [id])
-  lenguage          lenguage     @relation(fields: [idLenguage], references: [id])
+  /// Secret shared with the authenticator app, encrypted
+  twoFactorSecret   String?        @db.NVarChar(255)
+  /// False while the secret is waiting for its first code
+  twoFactorEnabled  Boolean        @default(false)
+  /// Last 30 second period whose code was used, so none works twice
+  twoFactorLastStep Int?
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
+  sex               sex            @relation(fields: [idSex], references: [id])
+  lenguage          lenguage       @relation(fields: [idLenguage], references: [id])
   account           account[]
   budget            budget[]
   goal              goal[]
   emailToken        emailToken[]
+  recoveryCode      recoveryCode[]
 }
 
 /// Links sent by email. Only the hash is kept: whoever reads the table cannot use them.
@@ -259,4 +266,14 @@ model categoryTypeTranslation {
   lenguage       lenguage     @relation(fields: [idLenguage], references: [id])
 
   @@unique([idCategoryType, idLenguage, name])
+}
+
+/// Codes to sign in without the authenticator app. Each one is deleted when it is used
+model recoveryCode {
+  id       Int    @id @default(autoincrement())
+  idUser   Int
+  codeHash String @db.Char(64)
+  user     userPF @relation(fields: [idUser], references: [id], onDelete: Cascade)
+
+  @@unique([idUser, codeHash])
 }

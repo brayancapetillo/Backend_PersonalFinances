@@ -47,7 +47,7 @@ describe('refreshToken use case', (): void => {
    *
    * @type {refreshTokenPayload}
    */
-  const payload: refreshTokenPayload = { id: userPFMock.id, name: userPFMock.name, iat: 1000 }
+  const payload: refreshTokenPayload = { id: userPFMock.id, name: userPFMock.name, isRemembered: true, iat: 1000 }
 
   /**
    * Setup before each test case.
@@ -76,24 +76,22 @@ describe('refreshToken use case', (): void => {
   /**
    * Test case to verify successful refresh tokens.
    *
-   * It mocks the methods of token service to simulate generation of
-   * access token and generation of refresh token.
+   * It mocks the methods of token service to simulate a new session.
    *
    * Verifies that the returned result in refreshToken matches to expected result of the mock tokens.
    *
    * @return {Promise<void>}
    */
   it('should successful refreshed tokens', async (): Promise<void> => {
-    tokenServiceStub.generateAccessToken.returns(tokenSummary.accessToken)
-    tokenServiceStub.generateRefreshToken.returns(tokenSummary.refreshToken)
+    tokenServiceStub.createSession.returns(tokenSummary)
     tokenServiceStub.verifyRefreshToken.returns(payload)
 
     const result: tokenSummary = await refreshTokenUseCaseStub.execute(refreshTokenDTO)
     const expectedResult: tokenSummary = tokenSummary
 
     expect(result).to.deep.equal(expectedResult)
-    expect(tokenServiceStub.generateAccessToken.calledOnce).to.be.true
-    expect(tokenServiceStub.generateRefreshToken.calledOnce).to.be.true
+    // A session that outlives the browser keeps doing it
+    expect(tokenServiceStub.createSession.calledOnceWith(userPFMock, payload.isRemembered)).to.be.true
   })
 
   /**

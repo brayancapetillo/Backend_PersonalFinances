@@ -18,6 +18,9 @@ import { UserPFPrismaRepository } from '@infrastructure/repositories/prisma/user
 import { BcryptService } from '@infrastructure/services/auth/bcrypt.service'
 import { TokenService } from '@infrastructure/services/jwt/token.service'
 
+// -Constant's import
+import { MAX_SIGN_IN_ATTEMPTS } from '@shared/constants/auth/security'
+
 // -Utility imports for HTTP responses and error handling
 import { clientErrorStatusCodes } from '@shared/constants/http/clientErroStatusCode'
 import { HttpError } from '@shared/utils/error/httpError'
@@ -38,7 +41,7 @@ describe('signIn use case', (): void => {
    *
    * @type {UserPF}
    */
-  const userInstance: UserPF = userPFMock
+  const userInstance: UserPF = { ...userPFMock, verify: true }
 
   /**
    * Mock STO for sign in user.
@@ -66,6 +69,7 @@ describe('signIn use case', (): void => {
 
     // Create a stub for the UserPFPrismaRepository
     userPFPrismaRepositoryStub = Sinon.createStubInstance(UserPFPrismaRepository)
+    userPFPrismaRepositoryStub.countSignInAttempt.resolves(true)
 
     // Instantiate the signInUseCase use case with the stubbed repository, stubbed bcrypt service and token service
     SignInUseCaseStub = new SignInUseCase(userPFPrismaRepositoryStub, bcryptServiceStub, tokenServiceStub)
@@ -126,7 +130,7 @@ describe('signIn use case', (): void => {
     } catch (error: any) {
       expect(error).to.instanceOf(HttpError)
       expect((error as HttpError).status).to.be.equal(clientErrorStatusCodes.FORBIDDEN)
-      expect((error as HttpError).message).to.be.equal('user not found')
+      expect((error as HttpError).message).to.be.equal('incorrect email or password')
     }
   })
 
@@ -150,7 +154,44 @@ describe('signIn use case', (): void => {
     } catch (error: any) {
       expect(error).to.instanceOf(HttpError)
       expect((error as HttpError).status).to.be.equal(clientErrorStatusCodes.FORBIDDEN)
-      expect((error as HttpError).message).to.be.equal('incorrect password')
+      expect((error as HttpError).message).to.be.equal('incorrect email or password')
     }
+  })
+
+  describe('attempts', (): void => {
+    const signInAs = async (user: Partial<UserPF>, isRightPassword: boolean): Promise<string> => {
+      userPFPrismaRepositoryStub.findByEmail.resolves({ ...userInstance, ...user } as unknown as UserPF)
+      bcryptServiceStub.comparePassword.resolves(isRightPassword)
+
+      return await SignInUseCaseStub.execute(signInDTO).then(() => 'in', (error: HttpError) => error.message)
+    }
+
+    it('should lock the account at the last wrong password, for a while', async (): Promise<void> => {
+      expect(await signInAs({ failedAttempts: MAX_SIGN_IN_ATTEMPTS - 2 }, false)).to.equal('incorrect email or password')
+      expect(userPFPrismaRepositoryStub.lock.called).to.be.false
+
+      expect(await signInAs({ failedAttempts: MAX_SIGN_IN_ATTEMPTS - 1 }, false)).to.equal('too many attempts')
+      expect(userPFPrismaRepositoryStub.lock.firstCall.args[1].getTime()).to.be.greaterThan(Date.now())
+    })
+
+    it('should not check the password of a locked account, and open it when the time is up', async (): Promise<void> => {
+      expect(await signInAs({ lockedUntil: new Date(Date.now() + 1000) }, true)).to.equal('too many attempts')
+      expect(bcryptServiceStub.comparePassword.called).to.be.false
+
+      expect(await signInAs({ lockedUntil: new Date(Date.now() - 1000) }, true)).to.equal('in')
+      expect(userPFPrismaRepositoryStub.clearSignInAttempts.calledOnce).to.be.true
+    })
+
+    it('should not check the password when many tries at once used them all', async (): Promise<void> => {
+      userPFPrismaRepositoryStub.countSignInAttempt.resolves(false)
+
+      expect(await signInAs({}, true)).to.equal('too many attempts')
+      expect(bcryptServiceStub.comparePassword.called).to.be.false
+    })
+
+    it('should say that the email is not confirmed only with the right password', async (): Promise<void> => {
+      expect(await signInAs({ verify: false }, false)).to.equal('incorrect email or password')
+      expect(await signInAs({ verify: false }, true)).to.equal('email not verified')
+    })
   })
 })

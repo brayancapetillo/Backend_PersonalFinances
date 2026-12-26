@@ -10,7 +10,8 @@
 // -Entity's import
 import { TransactionPF } from '@domain/entities/transactionPF.entity'
 
-// -DTO's import
+// -DTO's imports
+import { createTransactionPFDTO } from '@application/dtos/TransactionPF/createTransactionPF.dto'
 import { transactionFiltersDTO } from '@application/dtos/TransactionPF/transactionList.dto'
 
 /**
@@ -27,7 +28,14 @@ export interface categorySpend {
  * @description Defines the methods required for the transaction repository.
  */
 export interface ItransactionPFRepository {
+  /** Stores a transaction and moves the balance of its account. */
   create: (transactionPF: TransactionPF) => Promise<TransactionPF>
+  /** A transaction with its account, or null when it does not exist. */
+  findById: (id: number) => Promise<TransactionPF | null>
+  /** Replaces a transaction and corrects the balances; null when somebody else changed it first. */
+  update: (id: number, changes: createTransactionPFDTO) => Promise<TransactionPF | null>
+  /** Removes a transaction and gives its balance back; false when somebody else changed it first. */
+  delete: (id: number) => Promise<boolean>
   /**
    * Transactions belonging to a user, through the accounts they own, with the
    * category, its type and the account's bank resolved.

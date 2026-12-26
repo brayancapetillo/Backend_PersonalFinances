@@ -41,6 +41,7 @@ export const toProfile = (user: UserPF): profileDTO => ({
   state: user.state,
   zipCode: user.zipCode,
   photo: user.photo,
+  twoFactorEnabled: user.twoFactorEnabled,
   createdAt: user.createdAt
 })
 

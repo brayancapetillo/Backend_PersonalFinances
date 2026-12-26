@@ -4,11 +4,13 @@ import { expect } from 'chai'
 import Sinon from 'sinon'
 
 // -DTO imports
-import { refreshTokenDTO, tokenSummary } from '@application/dtos/auth/refreshToken.dto'
-import { signInSummary } from '@application/dtos/auth/signIn.dto'
+import { refreshTokenDTO, refreshTokenPayload, tokenSummary } from '@application/dtos/auth/refreshToken.dto'
 
 // -Use Case and domain entity imports
 import { RefreshTokenUseCase } from '@application/use-cases/auth/refreshTokenUseCase'
+
+// -Repositories imports
+import { UserPFPrismaRepository } from '@infrastructure/repositories/prisma/userPF/userPFPrismaRepository'
 
 // -Services imports
 import { TokenService } from '@infrastructure/services/jwt/token.service'
@@ -19,11 +21,13 @@ import { HttpError } from '@shared/utils/error/httpError'
 
 // -Mocks imports
 import { tokenRefreshMock, tokenSummaryMock } from 'test/mocks/auth/tokenSummaryMock'
-import { userSummaryMock } from 'test/mocks/userPF/userSummaryMock'
+import { userPFMock } from 'test/mocks/userPF/userPFMock'
 
 describe('refreshToken use case', (): void => {
   let refreshTokenUseCaseStub: RefreshTokenUseCase
   let tokenServiceStub: Sinon.SinonStubbedInstance<TokenService>
+  let userRepositoryStub: Sinon.SinonStubbedInstance<UserPFPrismaRepository>
+
   /**
    * Mock DTO for tokenSummary
    *
@@ -39,11 +43,11 @@ describe('refreshToken use case', (): void => {
   let refreshTokenDTO: refreshTokenDTO = tokenRefreshMock
 
   /**
-   * Mock DTO for user summary.
+   * What the refresh token says.
    *
-   * @type {signInSummary}
+   * @type {refreshTokenPayload}
    */
-  const signInSummary: signInSummary = { id: userSummaryMock.id, name: userSummaryMock.name }
+  const payload: refreshTokenPayload = { id: userPFMock.id, name: userPFMock.name, iat: 1000 }
 
   /**
    * Setup before each test case.
@@ -52,8 +56,12 @@ describe('refreshToken use case', (): void => {
     // Create TokenService
     tokenServiceStub = Sinon.createStubInstance(TokenService)
 
+    // Create a stub for the UserPFPrismaRepository
+    userRepositoryStub = Sinon.createStubInstance(UserPFPrismaRepository)
+    userRepositoryStub.findById.resolves(userPFMock)
+
     // Instantiate the RefreshTokenUseCase use case with the stubbed token service
-    refreshTokenUseCaseStub = new RefreshTokenUseCase(tokenServiceStub)
+    refreshTokenUseCaseStub = new RefreshTokenUseCase(tokenServiceStub, userRepositoryStub)
 
     refreshTokenDTO = { ...tokenRefreshMock }
   })
@@ -78,9 +86,9 @@ describe('refreshToken use case', (): void => {
   it('should successful refreshed tokens', async (): Promise<void> => {
     tokenServiceStub.generateAccessToken.returns(tokenSummary.accessToken)
     tokenServiceStub.generateRefreshToken.returns(tokenSummary.refreshToken)
-    tokenServiceStub.verifyRefreshToken.returns(signInSummary)
+    tokenServiceStub.verifyRefreshToken.returns(payload)
 
-    const result: tokenSummary = refreshTokenUseCaseStub.execute(refreshTokenDTO)
+    const result: tokenSummary = await refreshTokenUseCaseStub.execute(refreshTokenDTO)
     const expectedResult: tokenSummary = tokenSummary
 
     expect(result).to.deep.equal(expectedResult)
@@ -100,7 +108,7 @@ describe('refreshToken use case', (): void => {
     tokenServiceStub.verifyRefreshToken.returns(null)
 
     try {
-      refreshTokenUseCaseStub.execute(refreshTokenDTO)
+      await refreshTokenUseCaseStub.execute(refreshTokenDTO)
       expect(tokenServiceStub.verifyRefreshToken.calledOnce).to.be.true
       expect.fail('expected error not thrown')
     } catch (error: any) {
@@ -108,5 +116,31 @@ describe('refreshToken use case', (): void => {
       expect((error as HttpError).status).to.be.equal(clientErrorStatusCodes.UNAUTHORIZED)
       expect((error as HttpError).message).to.be.equal('invalid refresh token')
     }
+  })
+
+  /**
+   * Recovering the password closes the sessions that were open, and only those.
+   *
+   * @returns {Promise<void>}
+   */
+  it('should refuse the sessions opened before the password was recovered', async (): Promise<void> => {
+    tokenServiceStub.verifyRefreshToken.returns(payload)
+    const statusWith = async (sessionsValidFrom: Date): Promise<number | undefined> => {
+      userRepositoryStub.findById.resolves({ ...userPFMock, sessionsValidFrom })
+
+      return await refreshTokenUseCaseStub.execute(refreshTokenDTO).then(() => undefined, (error: HttpError) => error.status)
+    }
+
+    expect(await statusWith(new Date(1001 * 1000))).to.equal(clientErrorStatusCodes.UNAUTHORIZED)
+    expect(await statusWith(new Date(1000 * 1000))).to.equal(undefined)
+  })
+
+  it('should refuse the session of a user that no longer exists', async (): Promise<void> => {
+    tokenServiceStub.verifyRefreshToken.returns(payload)
+    userRepositoryStub.findById.resolves(null)
+
+    const status = await refreshTokenUseCaseStub.execute(refreshTokenDTO).then(() => undefined, (error: HttpError) => error.status)
+
+    expect(status).to.equal(clientErrorStatusCodes.UNAUTHORIZED)
   })
 })

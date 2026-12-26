@@ -10,7 +10,8 @@
 // -Library and tool imports
 import jwt from 'jsonwebtoken'
 
-// -DTO's import
+// -DTO's imports
+import { refreshTokenPayload } from '@application/dtos/auth/refreshToken.dto'
 import { signInSummary } from '@application/dtos/auth/signIn.dto'
 
 // -Config's import
@@ -65,14 +66,13 @@ export class TokenService {
    * Verifies a refresh token and returns the decoded payload.
    *
    * @param {string} token - The refresh token to verify.
-   * @returns {signInSummary | null} The decoded payload if valid, or null if invalid.
+   * @returns {refreshTokenPayload | null} The decoded payload if valid, or null if invalid.
    */
-  public verifyRefreshToken (token: string): signInSummary | null {
+  public verifyRefreshToken (token: string): refreshTokenPayload | null {
     try {
       const payload: jwt.JwtPayload | string = jwt.verify(token, this.refreshTokenSecret)
-      const { id, name } = payload as { id: number, name: string }
-      const dataUser: signInSummary = { id, name }
-      return dataUser
+      const { id, name, iat } = payload as refreshTokenPayload
+      return { id, name, iat }
     } catch (error) {
       return null
     }
@@ -86,10 +86,10 @@ export class TokenService {
    */
   public renewAccessToken (token: string): string | null {
     try {
-      const userPayload: signInSummary | null = this.verifyRefreshToken(token)
+      const userPayload: refreshTokenPayload | null = this.verifyRefreshToken(token)
       if (userPayload === null) throw new Error('token generation failed by renew')
 
-      return this.generateAccessToken(userPayload)
+      return this.generateAccessToken({ id: userPayload.id, name: userPayload.name })
     } catch (error) {
       return null
     }

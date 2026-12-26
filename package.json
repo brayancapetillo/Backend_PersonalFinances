@@ -4,12 +4,15 @@
   "main": "index.js",
   "scripts": {
     "start:dev": "cross-env NODE_ENV=development ts-node-dev -r tsconfig-paths/register --respawn src/main/index.ts",
+    "start:e2e": "npm run test:db && cross-env NODE_ENV=test ts-node -r tsconfig-paths/register src/main/index.ts",
     "db:seed": "ts-node-dev -r tsconfig-paths/register prisma/seeds/seeds.ts",
     "lint": "eslint .",
     "format": "eslint \"{src,prisma,test}/**/*.ts\" --fix",
     "tsc": "tsc",
     "typecheck": "tsc --noEmit",
-    "test:dev": "cross-env NODE_ENV=development mocha",
+    "test:db": "cross-env NODE_ENV=test ts-node -r tsconfig-paths/register test/support/prepareDatabase.ts",
+    "test:integration": "npm run test:db && cross-env NODE_ENV=test mocha --no-config --timeout 20000 --exit -r ts-node/register -r tsconfig-paths/register --file test/support/setup.ts \"test/{integration,unit/prisma}/**/*.spec.ts\"",
+    "test": "npm run test:unit && npm run test:integration",
     "test:unit": "cross-env NODE_ENV=development mocha --no-config --timeout 5000 -r ts-node/register -r tsconfig-paths/register \"test/unit/{application,infrastructure,presentation}/**/*.spec.ts\"",
     "prepare": "husky"
   },

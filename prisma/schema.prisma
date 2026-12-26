@@ -75,6 +75,7 @@ model account {
   bank           bank            @relation(fields: [idBank], references: [id])
   accountType    accountType     @relation(fields: [idAccountType], references: [id])
   transactionPF  transactionPF[]
+  scheduledJob   scheduledJob[]
 }
 
 model bank {
@@ -105,10 +106,34 @@ model transactionPF {
   transactionType   transactionType @relation(fields: [idTransactionType], references: [id])
 }
 
+model scheduledJob {
+  id                Int             @id @default(autoincrement())
+  idAccount         Int
+  idCategory        Int
+  idTransactionType Int
+  name              String          @db.NVarChar(100)
+  amount            Decimal         @db.Decimal(10, 4)
+  frequency         String          @db.NVarChar(20)
+  dayOfMonth        Int?
+  startDate         DateTime        @db.Date
+  advanceWeekend    Boolean         @default(false)
+  isActive          Boolean         @default(true)
+  nextRunDate       DateTime        @db.Date
+  lastRunDate       DateTime?       @db.Date
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+  account           account         @relation(fields: [idAccount], references: [id], onDelete: Cascade)
+  category          category        @relation(fields: [idCategory], references: [id])
+  transactionType   transactionType @relation(fields: [idTransactionType], references: [id])
+
+  @@index([isActive, nextRunDate])
+}
+
 model transactionType {
   id            Int             @id @default(autoincrement())
   name          String          @db.NVarChar(100)
   transactionPF transactionPF[]
+  scheduledJob  scheduledJob[]
 }
 
 model category {
@@ -119,6 +144,7 @@ model category {
   transactionPF       transactionPF[]
   budget              budget[]
   categoryTranslation categoryTranslation[]
+  scheduledJob        scheduledJob[]
 }
 
 model categoryType {

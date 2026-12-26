@@ -12,6 +12,7 @@ import { Router } from 'express'
 
 // -Use Case's import
 import { RefreshTokenUseCase } from '@application/use-cases/auth/refreshTokenUseCase'
+import { SignInTwoFactorUseCase } from '@application/use-cases/auth/signInTwoFactorUseCase'
 import { SignInUseCase } from '@application/use-cases/auth/signInUseCase'
 import { SignUpUseCase } from '@application/use-cases/auth/signUpCaseUse'
 import { ResetPasswordUseCase } from '@application/use-cases/auth/resetPasswordUseCase'
@@ -20,12 +21,16 @@ import { VerifyEmailUseCase } from '@application/use-cases/auth/verifyEmailUseCa
 
 // -Prisma client and repository imports
 import { EmailTokenPrismaRepository } from '@infrastructure/repositories/prisma/emailToken/emailTokenPrismaRepository'
+import { TwoFactorPrismaRepository } from '@infrastructure/repositories/prisma/twoFactor/twoFactorPrismaRepository'
 import { UserPFPrismaRepository } from '@infrastructure/repositories/prisma/userPF/userPFPrismaRepository'
 import prisma from '@infrastructure/database/prisma/prismaClient'
 
 // -Service's imports
 import { AccountMailer } from '@application/services/auth/accountMailer'
+import { SignInAttempts } from '@application/services/auth/signInAttempts'
+import { TwoFactorChecker } from '@application/services/auth/twoFactorChecker'
 import { BcryptService } from '@infrastructure/services/auth/bcrypt.service'
+import { TwoFactorService } from '@infrastructure/services/auth/twoFactor.service'
 import { TokenService } from '@infrastructure/services/jwt/token.service'
 import { MailService } from '@infrastructure/services/mail/mail.service'
 
@@ -37,9 +42,9 @@ import { accountLimit, signInLimit } from '@presentation/middlewares/security/ra
 
 // -Validation schema's imports
 import { emailSchema, resetPasswordSchema, verifyEmailSchema } from '@presentation/middlewares/validators/schemas/auth/emailTokenValidation'
-import { refreshTokenSchema } from '@presentation/middlewares/validators/schemas/auth/refreshTokenValidation'
 import { signInSchema } from '@presentation/middlewares/validators/schemas/auth/signInValidation'
 import { signUpSchema } from '@presentation/middlewares/validators/schemas/auth/signUpValidation'
+import { signInTwoFactorSchema } from '@presentation/middlewares/validators/schemas/auth/twoFactorValidation'
 import { validateSchema } from '@presentation/middlewares/validators/validationMiddleware'
 
 // Create an instance of the Express router
@@ -56,9 +61,14 @@ const emailTokenPrismaRepository = new EmailTokenPrismaRepository(prisma)
 // Create the service that sends the links
 const accountMailer = new AccountMailer(emailTokenPrismaRepository, new MailService())
 
+// Create the services that watch over the sign-in
+const signInAttempts = new SignInAttempts(userPFPrismaRepository)
+const twoFactorChecker = new TwoFactorChecker(new TwoFactorPrismaRepository(prisma), new TwoFactorService())
+
 // Create use case instances
 const signUpCaseUse = new SignUpUseCase(userPFPrismaRepository, bcryptService, accountMailer)
-const signInUseCase = new SignInUseCase(userPFPrismaRepository, bcryptService, tokenService)
+const signInUseCase = new SignInUseCase(userPFPrismaRepository, bcryptService, tokenService, signInAttempts)
+const signInTwoFactorUseCase = new SignInTwoFactorUseCase(userPFPrismaRepository, tokenService, twoFactorChecker, signInAttempts)
 const refreshTokenUseCase = new RefreshTokenUseCase(tokenService, userPFPrismaRepository)
 const sendAccountLinkUseCase = new SendAccountLinkUseCase(userPFPrismaRepository, accountMailer)
 const verifyEmailUseCase = new VerifyEmailUseCase(emailTokenPrismaRepository)
@@ -71,7 +81,8 @@ const authController = new AuthController(
   refreshTokenUseCase,
   sendAccountLinkUseCase,
   verifyEmailUseCase,
-  resetPasswordUseCase
+  resetPasswordUseCase,
+  signInTwoFactorUseCase
 )
 
 /**
@@ -89,11 +100,23 @@ router.post('/signUp', accountLimit, validateSchema(signUpSchema), authControlle
 router.post('/signIn', signInLimit, validateSchema(signInSchema), authController.signIn.bind(authController))
 
 /**
+ * POST /signInTwoFactor
+ * Finishes a sign in with the code of the second step.
+ */
+router.post('/signInTwoFactor', signInLimit, validateSchema(signInTwoFactorSchema), authController.signInTwoFactor.bind(authController))
+
+/**
+ * POST /signOut
+ * Takes the session out of the browser.
+ */
+router.post('/signOut', authController.signOut.bind(authController))
+
+/**
  * POST /refreshToken
  * Route for refreshing JWT access tokens.
- * Validates the input schema before calling the refresh token use case.
+ * The refresh token comes in the cookie of the session, so there is no body to validate.
  */
-router.post('/refreshToken', validateSchema(refreshTokenSchema), authController.refreshToken.bind(authController))
+router.post('/refreshToken', authController.refreshToken.bind(authController))
 
 /**
  * POST /resendVerification

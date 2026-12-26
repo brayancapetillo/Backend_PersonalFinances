@@ -10,17 +10,21 @@ import { categorySpend, ItransactionPFRepository } from '@domain/interfaces/tran
 // -Entity's import
 import { TransactionPF } from '@domain/entities/transactionPF.entity'
 
-// -DTO's import
+// -DTO's imports
+import { createTransactionPFDTO } from '@application/dtos/TransactionPF/createTransactionPF.dto'
 import { transactionFiltersDTO } from '@application/dtos/TransactionPF/transactionList.dto'
 
 // -Prisma's imports
-import { PrismaClient, transactionPF as prismaTransaction } from '@prisma/client'
+import { Prisma, PrismaClient, transactionPF as prismaTransaction } from '@prisma/client'
 
 // -Constant's import
 import { INCOME_CATEGORY_TYPE } from '@shared/constants/finance/categoryType'
 
 // -Mapper's import
 import { toDomainTransactionPF } from '@infrastructure/mappers/transactionPF/transactionPFMapper'
+
+// -Balance's import
+import { applyToBalances, changeOf, undo, WITH_CATEGORY_TYPE } from '@infrastructure/repositories/prisma/account/accountBalance'
 
 /**
  * @class TransactionPFPrismaRepository
@@ -34,14 +38,14 @@ export class TransactionPFPrismaRepository implements ItransactionPFRepository {
   }
 
   /**
-   * Persists a new transaction.
+   * Persists a new transaction and moves the balance of its account.
    *
    * @param {TransactionPF} transactionPF - The transaction to store.
    * @returns {Promise<TransactionPF>} The stored transaction.
    */
   public async create (transactionPF: TransactionPF): Promise<TransactionPF> {
-    const transaction: prismaTransaction | null = await this.prisma.transactionPF.create(
-      {
+    return await this.prisma.$transaction(async (client: Prisma.TransactionClient): Promise<TransactionPF> => {
+      const transaction = await client.transactionPF.create({
         data: {
           idCategory: transactionPF.idCategory,
           idAccount: transactionPF.idAccount,
@@ -50,12 +54,83 @@ export class TransactionPFPrismaRepository implements ItransactionPFRepository {
           description: transactionPF.description,
           createdAt: transactionPF.createdAt,
           idTransactionType: transactionPF.idTransactionType,
-          thirdParties: transactionPF.thirdParties
-        }
-      }
-    )
+          thirdParties: transactionPF.thirdParties,
+          movesBalance: true
+        },
+        include: WITH_CATEGORY_TYPE
+      })
 
-    return toDomainTransactionPF(transaction)
+      await applyToBalances(client, [changeOf(transaction)])
+
+      return toDomainTransactionPF(transaction)
+    })
+  }
+
+  /**
+   * Finds a transaction by its identifier, with the account that owns it.
+   *
+   * @param {number} id - Identifier of the transaction.
+   * @returns {Promise<TransactionPF | null>} The transaction, or null when it does not exist.
+   */
+  public async findById (id: number): Promise<TransactionPF | null> {
+    const transaction = await this.prisma.transactionPF.findUnique({ where: { id }, include: { account: true } })
+
+    return transaction !== null ? toDomainTransactionPF(transaction) : null
+  }
+
+  /**
+   * Replaces a transaction. What the old version did to its account is taken
+   * back and what the new one does is applied, so moving it to another account
+   * or category corrects every balance involved.
+   *
+   * @param {number} id - Identifier of the transaction.
+   * @param {createTransactionPFDTO} changes - The new values.
+   * @returns {Promise<TransactionPF | null>} Null when it was changed or removed meanwhile.
+   */
+  public async update (id: number, changes: createTransactionPFDTO): Promise<TransactionPF | null> {
+    return await this.prisma.$transaction(async (client: Prisma.TransactionClient): Promise<TransactionPF | null> => {
+      const previous = await client.transactionPF.findUnique({ where: { id }, include: WITH_CATEGORY_TYPE })
+      if (previous === null) return null
+
+      const { count } = await client.transactionPF.updateMany({
+        where: this.unchanged(previous),
+        data: {
+          idCategory: changes.idCategory,
+          idAccount: changes.idAccount,
+          amount: changes.amount,
+          transactionDate: changes.transactionDate,
+          description: changes.description,
+          idTransactionType: changes.idTransactionType,
+          thirdParties: changes.thirdParties
+        }
+      })
+      if (count === 0) return null
+
+      const updated = await client.transactionPF.findUniqueOrThrow({ where: { id }, include: WITH_CATEGORY_TYPE })
+      if (previous.movesBalance) await applyToBalances(client, [undo(changeOf(previous)), changeOf(updated)])
+
+      return toDomainTransactionPF(updated)
+    })
+  }
+
+  /**
+   * Removes a transaction and gives its account back what it moved.
+   *
+   * @param {number} id - Identifier of the transaction.
+   * @returns {Promise<boolean>} False when it was changed or removed meanwhile.
+   */
+  public async delete (id: number): Promise<boolean> {
+    return await this.prisma.$transaction(async (client: Prisma.TransactionClient): Promise<boolean> => {
+      const previous = await client.transactionPF.findUnique({ where: { id }, include: WITH_CATEGORY_TYPE })
+      if (previous === null) return false
+
+      const { count } = await client.transactionPF.deleteMany({ where: this.unchanged(previous) })
+      if (count === 0) return false
+
+      if (previous.movesBalance) await applyToBalances(client, [undo(changeOf(previous))])
+
+      return true
+    })
   }
 
   /**
@@ -121,5 +196,22 @@ export class TransactionPFPrismaRepository implements ItransactionPFRepository {
     }
 
     return Array.from(totals.entries()).map(([idCategory, total]: [number, number]) => ({ idCategory, total }))
+  }
+
+  /**
+   * Finds a transaction only while it is still the one that was read. Without
+   * this, two windows saving at once would both take back the same amount.
+   *
+   * @private
+   * @param {prismaTransaction} transaction - Transaction as it was read.
+   * @returns {Prisma.transactionPFWhereInput}
+   */
+  private unchanged (transaction: prismaTransaction): Prisma.transactionPFWhereInput {
+    return {
+      id: transaction.id,
+      idAccount: transaction.idAccount,
+      idCategory: transaction.idCategory,
+      amount: transaction.amount
+    }
   }
 }

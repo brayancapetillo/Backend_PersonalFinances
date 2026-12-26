@@ -9,6 +9,7 @@ import express, { Express } from 'express'
 import passport from 'passport'
 import morgan from 'morgan'
 import cors from 'cors'
+import cookieParser from 'cookie-parser'
 
 import { conenv } from '@shared/config/config'
 import { router } from '@presentation/routes'
@@ -21,9 +22,11 @@ app.set('PORT', conenv.PORT)
 
 // +=== Middlewares ===+//
 app.use(morgan('dev'))
-app.use(cors())
+// Only the pages of the application can read the answers and send the cookie of the session
+app.use(cors({ origin: new URL(conenv.APP_URL).origin, credentials: true }))
 app.use(express.urlencoded({ extended: false }))
 app.use(express.json())
+app.use(cookieParser())
 app.use(passport.initialize())
 
 // +=== Passport ===+//

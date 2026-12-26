@@ -169,6 +169,17 @@ export class UserPFPrismaRepository implements UserPFRepository {
   }
 
   /**
+   * Takes back the last try that was counted, because it turned out right, and
+   * keeps the wrong ones: the password alone is not enough to start over.
+   *
+   * @param {number} id - The ID of the UserPF signing in.
+   * @returns {Promise<void>}
+   */
+  public async forgiveSignInAttempt (id: number): Promise<void> {
+    await this.prisma.userPF.updateMany({ where: { id, failedAttempts: { gt: 0 } }, data: { failedAttempts: { decrement: 1 } } })
+  }
+
+  /**
    * Locks a UserPF. The count starts over, so when the time is up there is a
    * full set of tries again.
    *
@@ -236,7 +247,10 @@ export class UserPFPrismaRepository implements UserPFRepository {
       prismaUserPF.photo,
       prismaUserPF.failedAttempts,
       prismaUserPF.lockedUntil,
-      prismaUserPF.sessionsValidFrom
+      prismaUserPF.sessionsValidFrom,
+      prismaUserPF.twoFactorSecret,
+      prismaUserPF.twoFactorEnabled,
+      prismaUserPF.twoFactorLastStep
     )
   }
 }

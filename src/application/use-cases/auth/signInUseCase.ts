@@ -9,6 +9,7 @@
 // -DTO imports
 import { tokenSummary } from '@application/dtos/auth/refreshToken.dto'
 import { signInDTO } from '@application/dtos/auth/signIn.dto'
+import { twoFactorChallengeDTO } from '@application/dtos/auth/twoFactor.dto'
 
 // -Entity's import
 import { UserPF } from '@domain/entities/userPF.entity'
@@ -17,21 +18,23 @@ import { UserPF } from '@domain/entities/userPF.entity'
 import { UserPFPrismaRepository } from '@infrastructure/repositories/prisma/userPF/userPFPrismaRepository'
 
 // -Services imports
+import { SignInAttempts } from '@application/services/auth/signInAttempts'
 import { BcryptService } from '@infrastructure/services/auth/bcrypt.service'
 import { TokenService } from '@infrastructure/services/jwt/token.service'
-
-// -Constant's import
-import { LOCK_MINUTES, MAX_SIGN_IN_ATTEMPTS, MS_PER_MINUTE } from '@shared/constants/auth/security'
 
 // -Utility imports for HTTP responses and error handling
 import { clientErrorStatusCodes } from '@shared/constants/http/clientErroStatusCode'
 import { HttpError } from '@shared/utils/error/httpError'
 
+/** The same for an email that does not exist and for a wrong password. */
+const WRONG_CREDENTIALS: string = 'incorrect email or password'
+
 /**
  * SignInUseCase class
  *
  * This class implements the logic for user sign-in. It validates the provided email and password,
- * and generates access and refresh tokens if the credentials are valid.
+ * and opens a session if the credentials are valid. With the two-step verification on, it only
+ * answers a token to come back with the code.
  *
  * After several wrong passwords in a row the account is locked for a while.
  */
@@ -45,11 +48,13 @@ export class SignInUseCase {
    * @param UserPFRepository - An instance of UserPFPrismaRepository for database operations.
    * @param bcryptService - An instance of BcryptService for password comparison.
    * @param tokenService - An instance of TokenService for token generation.
+   * @param attempts - Counts the wrong passwords.
    */
   constructor (
     private readonly UserPFRepository: UserPFPrismaRepository,
     private readonly bcryptService: BcryptService,
-    private readonly tokenService: TokenService
+    private readonly tokenService: TokenService,
+    private readonly attempts: SignInAttempts
   ) {}
 
   /**
@@ -57,62 +62,37 @@ export class SignInUseCase {
    *
    * An email that does not exist and a wrong password get the same answer, and
    * take the same time: otherwise it would tell strangers who has an account.
-   * That the email is not confirmed is said only to whoever knows the password.
+   * That the email is not confirmed, or that a code is missing, is said only to
+   * whoever knows the password.
    *
    * @param signInDTO - The data transfer object containing the user's sign-in credentials.
-   * @returns A promise that resolves to a tokenSummary containing the access and refresh tokens.
+   * @returns The session, or what is needed to continue with the second step.
    * @throws HttpError if the credentials are wrong, the account is locked or its email is not confirmed.
    */
-  public async execute (signInDTO: signInDTO): Promise<tokenSummary> {
-    const user: UserPF | null = await this.UserPFRepository.findByEmail(signInDTO.email)
+  public async execute ({ email, password, remember = false }: signInDTO): Promise<tokenSummary | twoFactorChallengeDTO> {
+    const user: UserPF | null = await this.UserPFRepository.findByEmail(email)
     if (user === null) {
       this.decoy ??= this.bcryptService.hashPassword('nobody has this password')
-      await this.bcryptService.comparePassword(signInDTO.password, await this.decoy)
+      await this.bcryptService.comparePassword(password, await this.decoy)
 
-      throw this.wrongCredentials()
+      throw new HttpError(clientErrorStatusCodes.FORBIDDEN, WRONG_CREDENTIALS)
     }
 
-    if (user.lockedUntil !== null && user.lockedUntil > new Date()) throw this.tooManyAttempts()
-    if (!await this.UserPFRepository.countSignInAttempt(user.id, MAX_SIGN_IN_ATTEMPTS)) return await this.lock(user)
+    await this.attempts.count(user)
 
-    const isValidPassword: boolean = await this.bcryptService.comparePassword(signInDTO.password, user.password)
-    if (!isValidPassword) {
-      // This one was already counted in the database, but not in what was read before
-      if (user.failedAttempts + 1 >= MAX_SIGN_IN_ATTEMPTS) return await this.lock(user)
+    const isValidPassword: boolean = await this.bcryptService.comparePassword(password, user.password)
+    if (!isValidPassword) return await this.attempts.fail(user, WRONG_CREDENTIALS)
 
-      throw this.wrongCredentials()
+    if (user.twoFactorEnabled) {
+      await this.attempts.forgive(user)
+
+      return { twoFactorToken: this.tokenService.generateTwoFactorToken(user.id, remember) }
     }
 
-    await this.UserPFRepository.clearSignInAttempts(user.id)
+    await this.attempts.clear(user)
 
     if (!user.verify) throw new HttpError(clientErrorStatusCodes.FORBIDDEN, 'email not verified')
 
-    const accessToken: string = this.tokenService.generateAccessToken({ id: user.id, name: user.name })
-    const refreshToken: string = this.tokenService.generateRefreshToken({ id: user.id, name: user.name })
-
-    const tokens: tokenSummary = { accessToken, refreshToken }
-
-    return tokens
-  }
-
-  /**
-   * Locks an account and says so.
-   *
-   * @private
-   * @param user - Account that ran out of tries.
-   * @throws HttpError always.
-   */
-  private async lock (user: UserPF): Promise<never> {
-    await this.UserPFRepository.lock(user.id, new Date(Date.now() + LOCK_MINUTES * MS_PER_MINUTE))
-
-    throw this.tooManyAttempts()
-  }
-
-  private wrongCredentials (): HttpError {
-    return new HttpError(clientErrorStatusCodes.FORBIDDEN, 'incorrect email or password')
-  }
-
-  private tooManyAttempts (): HttpError {
-    return new HttpError(clientErrorStatusCodes.TOO_MANY_REQUESTS, 'too many attempts')
+    return this.tokenService.createSession(user, remember)
   }
 }

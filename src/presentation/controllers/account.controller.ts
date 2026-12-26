@@ -9,6 +9,7 @@ import { Account } from '@domain/entities/account.entity'
 import { successStatusCodes } from '@shared/constants/http/successStatusCode'
 import { errorResponseHttp } from '@shared/utils/errorResponseHttp'
 import { successResponseHttp } from '@shared/utils/successResponseHttp'
+import { authenticatedUserId } from '@shared/utils/request/authenticatedUserId'
 import { Request, Response } from 'express'
 
 export class AccountController {
@@ -50,7 +51,7 @@ export class AccountController {
       const accountId: number = Number(req.params.id)
       const updateAccountDTO: updateAccountDTO = req.body
 
-      const resUpdateAccount: Account = await this.updateAccountUseCase.execute(accountId, updateAccountDTO)
+      const resUpdateAccount: Account = await this.updateAccountUseCase.execute(accountId, authenticatedUserId(req), updateAccountDTO)
 
       successResponseHttp<Account>(res, { statusCode: successStatusCodes.OK, data: resUpdateAccount, message: 'account successfully updated' })
     } catch (error: any) {

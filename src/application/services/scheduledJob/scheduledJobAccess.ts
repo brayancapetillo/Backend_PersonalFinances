@@ -8,17 +8,14 @@
 // -DTO's import
 import { saveScheduledJobDTO } from '@application/dtos/scheduledJob/scheduledJob.dto'
 
-// -Entity's imports
-import { Account } from '@domain/entities/account.entity'
-import { Category } from '@domain/entities/category.entity'
+// -Entity's import
 import { ScheduledJob } from '@domain/entities/scheduledJob.entity'
-import { TransactionType } from '@domain/entities/transactionType'
 
-// -Repository's imports
-import { AccountPrismaRepository } from '@infrastructure/repositories/prisma/account/accountPrismaRepository'
-import { CategoryPrismaRepository } from '@infrastructure/repositories/prisma/category/categoryPrismaRepository'
+// -Repository's import
 import { ScheduledJobPrismaRepository } from '@infrastructure/repositories/prisma/scheduledJob/scheduledJobPrismaRepository'
-import { TransactionTypePrismaRepository } from '@infrastructure/repositories/prisma/transactionType/transactionTypePrismaRepository'
+
+// -Service's import
+import { MovementAccess } from '@application/services/movement/movementAccess'
 
 // -Utility's import for HTTP responses and error handling
 import { clientErrorStatusCodes } from '@shared/constants/http/clientErroStatusCode'
@@ -32,9 +29,7 @@ import { HttpError } from '@shared/utils/error/httpError'
 export class ScheduledJobAccess {
   constructor (
     private readonly scheduledJobRepository: ScheduledJobPrismaRepository,
-    private readonly accountRepository: AccountPrismaRepository,
-    private readonly categoryRepository: CategoryPrismaRepository,
-    private readonly transactionTypeRepository: TransactionTypePrismaRepository
+    private readonly movementAccess: MovementAccess
   ) {}
 
   /**
@@ -64,18 +59,6 @@ export class ScheduledJobAccess {
    * to somebody else.
    */
   public async validate (job: saveScheduledJobDTO, idUser: number): Promise<void> {
-    const account: Account | null = await this.accountRepository.findById(job.idAccount)
-    if (account === null) throw new HttpError(clientErrorStatusCodes.NOT_FOUND, 'account not found')
-    if (account.idUser !== idUser) throw new HttpError(clientErrorStatusCodes.FORBIDDEN, 'the account does not belong to the authenticated user')
-
-    const categories: Category[] = await this.categoryRepository.getCategories()
-    if (!categories.some((category: Category) => category.id === job.idCategory)) {
-      throw new HttpError(clientErrorStatusCodes.NOT_FOUND, 'category not found')
-    }
-
-    const types: TransactionType[] = await this.transactionTypeRepository.getTransactionsType()
-    if (!types.some((type: TransactionType) => type.id === job.idTransactionType)) {
-      throw new HttpError(clientErrorStatusCodes.NOT_FOUND, 'transaction type not found')
-    }
+    await this.movementAccess.validate(job, idUser)
   }
 }

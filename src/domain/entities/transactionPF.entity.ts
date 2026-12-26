@@ -13,6 +13,8 @@ export class TransactionPF {
     public description: string,
     public createdAt: Date,
     public category?: Category,
-    public account?: Account
+    public account?: Account,
+    /** Whether it changed the balance of its account; false for the ones registered before balances followed them */
+    public movesBalance: boolean = true
   ) {}
 }

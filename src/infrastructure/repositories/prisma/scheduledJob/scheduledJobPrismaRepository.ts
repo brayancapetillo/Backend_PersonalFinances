@@ -16,6 +16,9 @@ import { ScheduledJob } from '@domain/entities/scheduledJob.entity'
 // - Interface's imports
 import { IScheduledJobRepository } from '@domain/interfaces/scheduledJobRepository'
 
+// - Balance's imports
+import { applyToBalances, changeOf, WITH_CATEGORY_TYPE } from '@infrastructure/repositories/prisma/account/accountBalance'
+
 // - Mapper's imports
 import { toDomainScheduledJob } from '@infrastructure/mappers/scheduledJob/scheduledJobMapper'
 
@@ -113,9 +116,10 @@ export class ScheduledJobPrismaRepository implements IScheduledJobRepository {
   }
 
   /**
-   * Registers the transaction of a day and moves the job to the next one.
+   * Registers the transaction of a day, moves the balance of its account and
+   * moves the job to the next day.
    *
-   * Both happen together or not at all, and the day travels in the `where`: if
+   * They all happen together or not at all, and the day travels in the `where`: if
    * two servers reach the same job, only the first one finds it still waiting
    * for that day, so a payroll can never be registered twice.
    *
@@ -136,7 +140,7 @@ export class ScheduledJobPrismaRepository implements IScheduledJobRepository {
       // Read here and not before, so an amount edited a moment ago is the one registered
       const job = await transaction.scheduledJob.findUniqueOrThrow({ where: { id } })
 
-      await transaction.transactionPF.create({
+      const registered = await transaction.transactionPF.create({
         data: {
           idAccount: job.idAccount,
           idCategory: job.idCategory,
@@ -144,9 +148,13 @@ export class ScheduledJobPrismaRepository implements IScheduledJobRepository {
           amount: job.amount,
           description: job.name,
           thirdParties: false,
-          transactionDate: new Date(day.getTime() + NOON_OFFSET)
-        }
+          transactionDate: new Date(day.getTime() + NOON_OFFSET),
+          movesBalance: true
+        },
+        include: WITH_CATEGORY_TYPE
       })
+
+      await applyToBalances(transaction, [changeOf(registered)])
 
       return true
     })

@@ -19,5 +19,6 @@ import { signUpSchema } from './signUpValidation'
  * whoever chose theirs before the rules existed.
  */
 export const signInSchema: ZodSchema = signUpSchema.pick({ email: true }).extend({
-  password: z.string({ required_error: 'password is required', invalid_type_error: 'password must be string' }).nonempty('password cannot be empty')
+  password: z.string({ required_error: 'password is required', invalid_type_error: 'password must be string' }).nonempty('password cannot be empty'),
+  remember: z.boolean({ invalid_type_error: 'remember must be boolean' }).optional()
 })

@@ -1,13 +1,13 @@
 /**
  * @file signInValidation.ts
- * @description Validation schema for user sign-in requests. This schema extracts
- * the relevant fields from the sign-up schema to validate sign-in data.
+ * @description Validation schema for user sign-in requests. The email follows
+ * the rules of the sign-up; the password does not, because it was already chosen.
  *
  * @module Validators/Auth
  */
 
 // -Zod schema import
-import { ZodSchema } from 'zod'
+import { z, ZodSchema } from 'zod'
 
 // -Sign up schema import
 import { signUpSchema } from './signUpValidation'
@@ -15,10 +15,9 @@ import { signUpSchema } from './signUpValidation'
 /**
  * Zod validation schema for user sign-in data.
  *
- * This schema picks the `email` and `password` fields from the `signUpSchema`.
- * It ensures that the provided email is valid and that the password is non-empty.
+ * The rules of a password are for choosing one: applying them here would keep out
+ * whoever chose theirs before the rules existed.
  */
-export const signInSchema: ZodSchema = signUpSchema.pick({
-  email: true,
-  password: true
+export const signInSchema: ZodSchema = signUpSchema.pick({ email: true }).extend({
+  password: z.string({ required_error: 'password is required', invalid_type_error: 'password must be string' }).nonempty('password cannot be empty')
 })

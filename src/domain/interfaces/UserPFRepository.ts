@@ -32,6 +32,8 @@ export interface UserPFRepository {
   updatePassword: (id: number, hashedPassword: string) => Promise<void>
   /** Counts a try before its password is checked; false when there are none left. */
   countSignInAttempt: (id: number, limit: number) => Promise<boolean>
+  /** Takes back the last try, because it was right, and keeps the wrong ones. */
+  forgiveSignInAttempt: (id: number) => Promise<void>
   /** Lets nobody in until a moment, and starts counting again. */
   lock: (id: number, until: Date) => Promise<void>
   /** Forgets the wrong passwords. */

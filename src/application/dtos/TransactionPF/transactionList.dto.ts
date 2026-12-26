@@ -36,6 +36,8 @@ export interface transactionListItemDTO {
    * required / optional / not required and says nothing about direction.
    */
   isIncome: boolean
+  /** Whether it counts in the balance of its account. */
+  movesBalance: boolean
   idAccount: number
   accountName: string
   bankName: string

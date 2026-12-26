@@ -18,3 +18,12 @@ export const EMAIL_TOKEN_MINUTES = { verifyEmail: 24 * 60, resetPassword: 30 } a
 
 /** Seconds before the same email can be asked for again, so nobody fills the inbox of somebody else. */
 export const EMAIL_COOLDOWN_SECONDS: number = 60
+
+/** Days a session lasts without being used. Every renewal starts them again. */
+export const SESSION_DAYS: number = 7
+
+/** Minutes between the password and the code of the second step. */
+export const TWO_FACTOR_MINUTES: number = 5
+
+/** Codes to get in without the phone. Each one works once. */
+export const RECOVERY_CODES: number = 8

@@ -3,6 +3,7 @@ import { expect } from 'chai'
 import sinon from 'sinon'
 
 // -Service's and use case's imports
+import { MovementAccess } from '@application/services/movement/movementAccess'
 import { ScheduledJobAccess } from '@application/services/scheduledJob/scheduledJobAccess'
 import { CreateScheduledJobUseCase } from '@application/use-cases/scheduledJob/createScheduledJobUseCase'
 import { RunDueJobsUseCase } from '@application/use-cases/scheduledJob/runDueJobsUseCase'
@@ -54,7 +55,7 @@ describe('scheduled jobs use cases', (): void => {
     repository.create.resolves(job(1, '2026-12-31'))
     repository.update.resolves(job(1, '2027-01-15'))
 
-    access = new ScheduledJobAccess(repository, accounts, categories, types)
+    access = new ScheduledJobAccess(repository, new MovementAccess(accounts, categories, types))
   })
 
   afterEach((): void => {

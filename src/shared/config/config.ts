@@ -42,5 +42,7 @@ export const conenv: Iconenv = {
   SMTP_PORT: parseInt(process.env.SMTP_PORT ?? '587'),
   SMTP_USER: process.env.SMTP_USER ?? '',
   SMTP_PASSWORD: process.env.SMTP_PASSWORD ?? '',
-  MAIL_FROM: process.env.MAIL_FROM ?? process.env.SMTP_USER ?? ''
+  MAIL_FROM: process.env.MAIL_FROM ?? process.env.SMTP_USER ?? '',
+  VAPID_PUBLIC_KEY: process.env.VAPID_PUBLIC_KEY ?? '',
+  VAPID_PRIVATE_KEY: process.env.VAPID_PRIVATE_KEY ?? ''
 } as const

@@ -1,27 +1,31 @@
 /**
  * @file scheduler.service.ts
- * @description Clock of the scheduled jobs.
- *
+ * @description Clock of everything the server does on its own.
  * @module Services/Scheduler
  */
 
-// -Use case's import
-import { RunDueJobsUseCase } from '@application/use-cases/scheduledJob/runDueJobsUseCase'
-
-/** How often it looks for jobs whose day has come. */
+/** How often it looks for what is due. */
 const CHECK_INTERVAL: number = 60 * 1000
+
+/** Something to do in every round. */
+export interface scheduledTask {
+  /** What it is called in the log. */
+  name: string
+  /** Does what is due and says how much it was. */
+  run: () => Promise<number>
+}
 
 /**
  * @class SchedulerService
- * @description Asks for the due jobs when the server starts and once a minute.
+ * @description Does what is due when the server starts and once a minute.
  *
- * It holds no calendar of its own: the next day of each job is in the
- * database, so restarting the server loses nothing.
+ * It holds no calendar of its own: what is due is in the database, so
+ * restarting the server loses nothing.
  */
 export class SchedulerService {
   private isRunning: boolean = false
 
-  constructor (private readonly runDueJobsUseCase: RunDueJobsUseCase) {}
+  constructor (private readonly tasks: scheduledTask[]) {}
 
   /**
    * Starts the clock.
@@ -34,7 +38,8 @@ export class SchedulerService {
   }
 
   /**
-   * One round. A round that takes longer than the interval is not overlapped.
+   * One round, with the tasks in their order. A round that takes longer than
+   * the interval is not overlapped.
    *
    * @returns {Promise<void>}
    */
@@ -43,14 +48,16 @@ export class SchedulerService {
 
     this.isRunning = true
 
-    try {
-      const registered: number = await this.runDueJobsUseCase.execute()
-      if (registered > 0) console.log(`Scheduled jobs: ${registered} transaction(s) registered`)
-    } catch (error) {
-      // The database may be down for a moment: the server goes on and the next round tries again
-      console.error('Scheduled jobs could not be checked', error)
-    } finally {
-      this.isRunning = false
+    for (const { name, run } of this.tasks) {
+      try {
+        const count: number = await run()
+        if (count > 0) console.log(`${name}: ${count}`)
+      } catch (error) {
+        // The database may be down for a moment: the server goes on and the next round tries again
+        console.error(`${name} could not be checked`, error)
+      }
     }
+
+    this.isRunning = false
   }
 }

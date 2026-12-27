@@ -4,8 +4,6 @@ import { categoryType as prismacategoryType, category as prismaCategory } from '
 // - Entity's imports
 import { Category } from '@domain/entities/category.entity'
 
-// - Type's imports
-import { tcategoryName, tidCategoryType } from '@shared/types/category.type'
 import { toDomainCategoryType } from '../categoryType/categoryTypeMapper'
 
 /**
@@ -17,8 +15,9 @@ import { toDomainCategoryType } from '../categoryType/categoryTypeMapper'
 export function toDomainCategory (prismaCategory: (prismaCategory & { categoryType?: prismacategoryType })): Category {
   return new Category(
     prismaCategory.id,
-    prismaCategory.name as tcategoryName,
-    prismaCategory.idCategoryType as tidCategoryType,
-    prismaCategory.categoryType != null ? toDomainCategoryType(prismaCategory.categoryType) : undefined
+    prismaCategory.name,
+    prismaCategory.idCategoryType,
+    prismaCategory.categoryType != null ? toDomainCategoryType(prismaCategory.categoryType) : undefined,
+    prismaCategory.idUser
   )
 }

@@ -14,43 +14,46 @@ datasource db {
 }
 
 model userPF {
-  id                Int            @id @default(autoincrement())
-  email             String         @unique @db.NVarChar(255)
-  name              String         @db.NVarChar(255)
-  lastName          String?        @db.NVarChar(255)
+  id                Int                @id @default(autoincrement())
+  email             String             @unique @db.NVarChar(255)
+  name              String             @db.NVarChar(255)
+  lastName          String?            @db.NVarChar(255)
   birthday          DateTime?
-  phone             String?        @db.NVarChar(12)
+  phone             String?            @db.NVarChar(12)
   idSex             Int
   idLenguage        Int
-  street            String?        @db.NVarChar(150)
-  neighborhood      String?        @db.NVarChar(100)
-  city              String?        @db.NVarChar(100)
-  state             String?        @db.NVarChar(100)
-  zipCode           String?        @db.NVarChar(5)
-  photo             String?        @db.NVarChar(Max)
+  street            String?            @db.NVarChar(150)
+  neighborhood      String?            @db.NVarChar(100)
+  city              String?            @db.NVarChar(100)
+  state             String?            @db.NVarChar(100)
+  zipCode           String?            @db.NVarChar(5)
+  photo             String?            @db.NVarChar(Max)
   password          String
-  verify            Boolean        @default(false)
+  verify            Boolean            @default(false)
   /// Wrong passwords in a row since the last time the user got in
-  failedAttempts    Int            @default(0)
+  failedAttempts    Int                @default(0)
   /// Nobody gets in before this moment, not even with the right password
   lockedUntil       DateTime?
   /// Sessions opened before this moment are no longer renewed
   sessionsValidFrom DateTime?
   /// Secret shared with the authenticator app, encrypted
-  twoFactorSecret   String?        @db.NVarChar(255)
+  twoFactorSecret   String?            @db.NVarChar(255)
   /// False while the secret is waiting for its first code
-  twoFactorEnabled  Boolean        @default(false)
+  twoFactorEnabled  Boolean            @default(false)
   /// Last 30 second period whose code was used, so none works twice
   twoFactorLastStep Int?
-  createdAt         DateTime       @default(now())
-  updatedAt         DateTime       @updatedAt
-  sex               sex            @relation(fields: [idSex], references: [id])
-  lenguage          lenguage       @relation(fields: [idLenguage], references: [id])
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+  sex               sex                @relation(fields: [idSex], references: [id])
+  lenguage          lenguage           @relation(fields: [idLenguage], references: [id])
   account           account[]
   budget            budget[]
   goal              goal[]
   emailToken        emailToken[]
   recoveryCode      recoveryCode[]
+  category          category[]
+  pushSubscription  pushSubscription[]
+  sentNotice        sentNotice[]
 }
 
 /// Links sent by email. Only the hash is kept: whoever reads the table cannot use them.
@@ -85,26 +88,27 @@ model lenguage {
 }
 
 model account {
-  id             Int             @id @default(autoincrement())
-  idUser         Int
-  name           String          @db.NVarChar(50)
-  idBank         Int
-  idAccountType  Int
-  balance        Decimal         @db.Decimal(18, 4)
-  accountNumber  String          @unique @db.NVarChar(20)
-  creditUsed     Decimal?        @db.Decimal(18, 4)
-  creditLimit    Decimal?        @db.Decimal(10, 4)
-  cutOffDate     DateTime?       @db.Date
-  paymentDueDate DateTime?       @db.Date
-  createdAt      DateTime        @default(now())
-  updatedAt      DateTime        @updatedAt
-  user           userPF          @relation(fields: [idUser], references: [id])
-  bank           bank            @relation(fields: [idBank], references: [id])
-  accountType    accountType     @relation(fields: [idAccountType], references: [id])
-  transactionPF  transactionPF[]
-  scheduledJob   scheduledJob[]
-  transferOut    transfer[]      @relation("transferFrom")
-  transferIn     transfer[]      @relation("transferTo")
+  id              Int               @id @default(autoincrement())
+  idUser          Int
+  name            String            @db.NVarChar(50)
+  idBank          Int
+  idAccountType   Int
+  balance         Decimal           @db.Decimal(18, 4)
+  accountNumber   String            @unique @db.NVarChar(20)
+  creditUsed      Decimal?          @db.Decimal(18, 4)
+  creditLimit     Decimal?          @db.Decimal(10, 4)
+  cutOffDate      DateTime?         @db.Date
+  paymentDueDate  DateTime?         @db.Date
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+  user            userPF            @relation(fields: [idUser], references: [id])
+  bank            bank              @relation(fields: [idBank], references: [id])
+  accountType     accountType       @relation(fields: [idAccountType], references: [id])
+  transactionPF   transactionPF[]
+  scheduledJob    scheduledJob[]
+  installmentPlan installmentPlan[]
+  transferOut     transfer[]        @relation("transferFrom")
+  transferIn      transfer[]        @relation("transferTo")
 }
 
 model bank {
@@ -121,20 +125,27 @@ model accountType {
 }
 
 model transactionPF {
-  id                Int             @id @default(autoincrement())
+  id                Int              @id @default(autoincrement())
   idCategory        Int
   idAccount         Int
-  amount            Decimal         @db.Decimal(10, 4)
+  amount            Decimal          @db.Decimal(10, 4)
   transactionDate   DateTime
   idTransactionType Int
   thirdParties      Boolean
   description       String
   /// Whether it changed the balance of its account; false for the ones registered before balances followed them
-  movesBalance      Boolean         @default(false)
-  createdAt         DateTime        @default(now())
-  category          category        @relation(fields: [idCategory], references: [id])
-  account           account         @relation(fields: [idAccount], references: [id])
-  transactionType   transactionType @relation(fields: [idTransactionType], references: [id])
+  movesBalance      Boolean          @default(false)
+  /// Purchase in installments it is a payment of, and which one
+  idInstallmentPlan Int?
+  installmentNumber Int?
+  createdAt         DateTime         @default(now())
+  category          category         @relation(fields: [idCategory], references: [id])
+  account           account          @relation(fields: [idAccount], references: [id])
+  transactionType   transactionType  @relation(fields: [idTransactionType], references: [id])
+  installmentPlan   installmentPlan? @relation(fields: [idInstallmentPlan], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  receipt           receipt?
+
+  @@index([idInstallmentPlan])
 }
 
 /// Money moved between two accounts of the same user. It lives apart from transactionPF because it is neither income nor expense.
@@ -177,21 +188,28 @@ model scheduledJob {
 }
 
 model transactionType {
-  id            Int             @id @default(autoincrement())
-  name          String          @db.NVarChar(100)
-  transactionPF transactionPF[]
-  scheduledJob  scheduledJob[]
+  id              Int               @id @default(autoincrement())
+  name            String            @db.NVarChar(100)
+  transactionPF   transactionPF[]
+  scheduledJob    scheduledJob[]
+  installmentPlan installmentPlan[]
 }
 
+/// The ones without a user are shared by everybody; the others belong to whoever created them.
 model category {
   id                  Int                   @id @default(autoincrement())
   name                String                @db.NVarChar(100)
   idCategoryType      Int
+  idUser              Int?
+  user                userPF?               @relation(fields: [idUser], references: [id], onDelete: NoAction, onUpdate: NoAction)
   categoryType        categoryType          @relation(fields: [idCategoryType], references: [id])
   transactionPF       transactionPF[]
   budget              budget[]
   categoryTranslation categoryTranslation[]
   scheduledJob        scheduledJob[]
+  installmentPlan     installmentPlan[]
+
+  @@index([idUser])
 }
 
 model categoryType {
@@ -276,4 +294,65 @@ model recoveryCode {
   user     userPF @relation(fields: [idUser], references: [id], onDelete: Cascade)
 
   @@unique([idUser, codeHash])
+}
+
+/// A purchase in monthly installments without interest. The card owes the whole purchase from the first day; each month only registers its expense.
+model installmentPlan {
+  id                Int             @id @default(autoincrement())
+  idAccount         Int
+  idCategory        Int
+  idTransactionType Int
+  description       String          @db.NVarChar(100)
+  totalAmount       Decimal         @db.Decimal(10, 4)
+  months            Int
+  purchaseDate      DateTime        @db.Date
+  /// Installments paid before it was registered here
+  paidBefore        Int             @default(0)
+  /// Installments already registered or paid before; the next one is this plus one
+  chargedCount      Int             @default(0)
+  /// Null once every installment is registered
+  nextChargeDate    DateTime?       @db.Date
+  createdAt         DateTime        @default(now())
+  account           account         @relation(fields: [idAccount], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  category          category        @relation(fields: [idCategory], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  transactionType   transactionType @relation(fields: [idTransactionType], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  transactionPF     transactionPF[]
+
+  @@index([idAccount])
+  @@index([nextChargeDate])
+}
+
+/// Photo of the receipt of a transaction, apart from it so that listing the transactions does not read it.
+model receipt {
+  idTransaction Int           @id
+  image         String        @db.NVarChar(Max)
+  createdAt     DateTime      @default(now())
+  transaction   transactionPF @relation(fields: [idTransaction], references: [id], onDelete: Cascade)
+}
+
+/// A browser that accepted the notices.
+model pushSubscription {
+  id        Int      @id @default(autoincrement())
+  idUser    Int
+  endpoint  String   @unique @db.NVarChar(800)
+  p256dh    String   @db.NVarChar(150)
+  auth      String   @db.NVarChar(50)
+  /// What the notices are written in
+  language  String   @db.NVarChar(5)
+  currency  String   @db.NVarChar(3)
+  createdAt DateTime @default(now())
+  user      userPF   @relation(fields: [idUser], references: [id], onDelete: Cascade)
+
+  @@index([idUser])
+}
+
+/// Notices already sent, so none is repeated.
+model sentNotice {
+  id        Int      @id @default(autoincrement())
+  idUser    Int
+  key       String   @db.NVarChar(100)
+  createdAt DateTime @default(now())
+  user      userPF   @relation(fields: [idUser], references: [id], onDelete: Cascade)
+
+  @@unique([idUser, key])
 }

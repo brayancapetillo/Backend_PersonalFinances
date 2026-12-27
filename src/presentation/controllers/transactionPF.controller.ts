@@ -1,7 +1,7 @@
 /**
  * @file transactionPF.controller.ts
  * @description Controller for transaction operations: creating, editing and
- * deleting one, and listing the ones that belong to the signed in user.
+ * deleting one, bringing a bank statement, the photo of its receipt, and listing the ones that belong to the signed in user.
  * @module Controller/TransactionPF
  */
 
@@ -13,12 +13,16 @@ import { TransactionPF } from '@domain/entities/transactionPF.entity'
 
 // -DTO's imports
 import { createTransactionPFDTO } from '@application/dtos/TransactionPF/createTransactionPF.dto'
+import { statementHintDTO } from '@application/dtos/TransactionPF/importTransactions.dto'
 import { transactionListItemDTO } from '@application/dtos/TransactionPF/transactionList.dto'
 
 // -Use Case's imports
 import { CreateTransactionPFUseCase } from '@application/use-cases/TransactionPF/createcreateTransactionPFUseCase'
 import { DeleteTransactionPFUseCase } from '@application/use-cases/TransactionPF/deleteTransactionPFUseCase'
 import { GetTransactionsPFUseCase } from '@application/use-cases/TransactionPF/getTransactionsPFUseCase'
+import { ImportTransactionsUseCase } from '@application/use-cases/TransactionPF/importTransactionsUseCase'
+import { PreviewImportUseCase } from '@application/use-cases/TransactionPF/previewImportUseCase'
+import { ReceiptUseCase } from '@application/use-cases/receipt/receiptUseCase'
 import { UpdateTransactionPFUseCase } from '@application/use-cases/TransactionPF/updateTransactionPFUseCase'
 
 // -Utility imports for HTTP responses and error handling
@@ -37,7 +41,10 @@ export class TransactionPFController {
     private readonly createTransactionPFUseCase: CreateTransactionPFUseCase,
     private readonly getTransactionsPFUseCase: GetTransactionsPFUseCase,
     private readonly updateTransactionPFUseCase: UpdateTransactionPFUseCase,
-    private readonly deleteTransactionPFUseCase: DeleteTransactionPFUseCase
+    private readonly deleteTransactionPFUseCase: DeleteTransactionPFUseCase,
+    private readonly previewImportUseCase: PreviewImportUseCase,
+    private readonly importTransactionsUseCase: ImportTransactionsUseCase,
+    private readonly receiptUseCase: ReceiptUseCase
   ) {}
 
   /**
@@ -106,6 +113,86 @@ export class TransactionPFController {
       await this.deleteTransactionPFUseCase.execute(transactionId, authenticatedUserId(req))
 
       successResponseHttp<number>(res, { statusCode: successStatusCodes.NO_CONTENT, data: transactionId, message: 'transaction successfully deleted' })
+    } catch (error: any) {
+      void errorResponseHttp(res, error)
+    }
+  }
+
+  /**
+   * Compares a bank statement with what the account already has.
+   *
+   * @param {Request} req - Carries the account and the lines in the body.
+   * @param {Response} res - The HTTP response.
+   */
+  public async previewImport (req: Request, res: Response): Promise<void> {
+    try {
+      const hints: statementHintDTO[] = await this.previewImportUseCase.execute(req.body.idAccount, req.body.lines, authenticatedUserId(req))
+
+      successResponseHttp<statementHintDTO[]>(res, { statusCode: successStatusCodes.OK, data: hints, message: 'statement successfully compared' })
+    } catch (error: any) {
+      void errorResponseHttp(res, error)
+    }
+  }
+
+  /**
+   * Registers the lines of a bank statement.
+   *
+   * @param {Request} req - Carries the account and the confirmed lines in the body.
+   * @param {Response} res - The HTTP response.
+   */
+  public async importTransactions (req: Request, res: Response): Promise<void> {
+    try {
+      const count: number = await this.importTransactionsUseCase.execute(req.body, authenticatedUserId(req))
+
+      successResponseHttp<number>(res, { statusCode: successStatusCodes.CREATED, data: count, message: 'transactions successfully imported' })
+    } catch (error: any) {
+      void errorResponseHttp(res, error)
+    }
+  }
+
+  /**
+   * Photo of the receipt of a transaction.
+   *
+   * @param {Request} req - Carries the identifier in the route.
+   * @param {Response} res - The HTTP response.
+   */
+  public async getReceipt (req: Request, res: Response): Promise<void> {
+    try {
+      const image: string = await this.receiptUseCase.get(Number(req.params.id), authenticatedUserId(req))
+
+      successResponseHttp<string>(res, { statusCode: successStatusCodes.OK, data: image, message: 'receipt successfully returned' })
+    } catch (error: any) {
+      void errorResponseHttp(res, error)
+    }
+  }
+
+  /**
+   * Stores the photo of the receipt of a transaction.
+   *
+   * @param {Request} req - Carries the identifier in the route and the photo in the body.
+   * @param {Response} res - The HTTP response.
+   */
+  public async saveReceipt (req: Request, res: Response): Promise<void> {
+    try {
+      await this.receiptUseCase.save(Number(req.params.id), req.body.image, authenticatedUserId(req))
+
+      successResponseHttp<null>(res, { statusCode: successStatusCodes.OK, data: null, message: 'receipt successfully saved' })
+    } catch (error: any) {
+      void errorResponseHttp(res, error)
+    }
+  }
+
+  /**
+   * Removes the photo of the receipt of a transaction.
+   *
+   * @param {Request} req - Carries the identifier in the route.
+   * @param {Response} res - The HTTP response.
+   */
+  public async deleteReceipt (req: Request, res: Response): Promise<void> {
+    try {
+      await this.receiptUseCase.delete(Number(req.params.id), authenticatedUserId(req))
+
+      successResponseHttp<null>(res, { statusCode: successStatusCodes.NO_CONTENT, data: null, message: 'receipt successfully deleted' })
     } catch (error: any) {
       void errorResponseHttp(res, error)
     }

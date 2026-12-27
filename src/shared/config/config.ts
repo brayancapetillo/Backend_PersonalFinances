@@ -33,6 +33,8 @@ config({
  */
 export const conenv: Iconenv = {
   PORT: parseInt(process.env.PORT ?? '3000'),
+  HOST: process.env.HOST ?? '',
+  WEB_ROOT: process.env.WEB_ROOT ?? '',
   BCRYPT_SALT_ROUNDS: parseInt(process.env.BCRYPT_SALT_ROUNDS ?? ''),
   ACCESS_TOKEN_SECRET: process.env.ACCESS_TOKEN_SECRET ?? '',
   REFRESH_TOKEN_SECRET: process.env.REFRESH_TOKEN_SECRET ?? '',

@@ -1,5 +1,9 @@
 export interface Iconenv {
   PORT: number
+  /** Address of this computer it listens on. Empty for all of them. */
+  HOST: string
+  /** Folder of the compiled frontend. Empty when somebody else serves it. */
+  WEB_ROOT: string
   BCRYPT_SALT_ROUNDS: number
   ACCESS_TOKEN_SECRET: string
   REFRESH_TOKEN_SECRET: string

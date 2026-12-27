@@ -109,7 +109,13 @@ export class GetSummaryUseCase {
         continue
       }
 
-      totals.set(item.idCategory, { idCategory: item.idCategory, name: item.category?.name ?? '—', amount: item.amount })
+      totals.set(item.idCategory, {
+        idCategory: item.idCategory,
+        name: item.category?.name ?? '—',
+        isOwnCategory: item.category?.isOwn ?? false,
+        idCategoryType: item.category?.idCategoryType ?? 0,
+        amount: item.amount
+      })
     }
 
     return Array.from(totals.values())

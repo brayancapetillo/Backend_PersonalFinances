@@ -62,6 +62,8 @@ export class GetTransactionsPFUseCase {
       categoryTypeName: categoryTypeName !== '' ? categoryTypeName : '—',
       isIncome: isIncomeCategoryType(transaction.category?.categoryType?.name),
       movesBalance: transaction.movesBalance,
+      installment: transaction.installment !== null ? { number: transaction.installment.number, months: transaction.installment.months ?? 0 } : null,
+      hasReceipt: transaction.hasReceipt,
       idAccount: transaction.idAccount,
       accountName: transaction.account?.name ?? '—',
       bankName: transaction.account?.bank?.name ?? '—'

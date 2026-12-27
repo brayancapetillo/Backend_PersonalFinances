@@ -27,6 +27,12 @@ export interface movementTarget {
   idTransactionType: number
 }
 
+/** What was found behind a movement. */
+export interface movementReferences {
+  account: Account
+  category: Category
+}
+
 /**
  * @class MovementAccess
  * @description Guards what a movement points at before it is written.
@@ -61,21 +67,22 @@ export class MovementAccess {
    *
    * @param {movementTarget} movement - Movement about to be saved.
    * @param {number} idUser - The caller, taken from the access token.
-   * @returns {Promise<void>}
+   * @returns {Promise<movementReferences>} What it points at, already read.
    * @throws {HttpError} When any of them does not exist, or the account belongs
    * to somebody else.
    */
-  public async validate (movement: movementTarget, idUser: number): Promise<void> {
-    await this.ownedAccount(movement.idAccount, idUser)
+  public async validate (movement: movementTarget, idUser: number): Promise<movementReferences> {
+    const account: Account = await this.ownedAccount(movement.idAccount, idUser)
 
-    const categories: Category[] = await this.categoryRepository.getCategories()
-    if (!categories.some((category: Category) => category.id === movement.idCategory)) {
-      throw new HttpError(clientErrorStatusCodes.NOT_FOUND, 'category not found')
-    }
+    const categories: Category[] = await this.categoryRepository.getCategories(idUser)
+    const category: Category | undefined = categories.find((item: Category) => item.id === movement.idCategory)
+    if (category === undefined) throw new HttpError(clientErrorStatusCodes.NOT_FOUND, 'category not found')
 
     const types: TransactionType[] = await this.transactionTypeRepository.getTransactionsType()
     if (!types.some((type: TransactionType) => type.id === movement.idTransactionType)) {
       throw new HttpError(clientErrorStatusCodes.NOT_FOUND, 'transaction type not found')
     }
+
+    return { account, category }
   }
 }

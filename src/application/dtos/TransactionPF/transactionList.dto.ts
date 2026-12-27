@@ -28,6 +28,8 @@ export interface transactionListItemDTO {
   createdAt: Date
   idCategory: number
   categoryName: string
+  /** True when the user created the category, so its name is not to be translated */
+  isOwnCategory: boolean
   idCategoryType: number
   categoryTypeName: string
   /**

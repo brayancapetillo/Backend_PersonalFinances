@@ -6,6 +6,7 @@ import Sinon from 'sinon'
 // -DTO imports
 import { tokenSummary } from '@application/dtos/auth/refreshToken.dto'
 import { signInDTO } from '@application/dtos/auth/signIn.dto'
+import { twoFactorChallengeDTO } from '@application/dtos/auth/twoFactor.dto'
 
 // -Use Case and domain entity imports
 import { SignInUseCase } from '@application/use-cases/auth/signInUseCase'
@@ -16,7 +17,11 @@ import { UserPFPrismaRepository } from '@infrastructure/repositories/prisma/user
 
 // -Services imports
 import { BcryptService } from '@infrastructure/services/auth/bcrypt.service'
+import { SignInAttempts } from '@application/services/auth/signInAttempts'
 import { TokenService } from '@infrastructure/services/jwt/token.service'
+
+// -Constant's import
+import { MAX_SIGN_IN_ATTEMPTS } from '@shared/constants/auth/security'
 
 // -Utility imports for HTTP responses and error handling
 import { clientErrorStatusCodes } from '@shared/constants/http/clientErroStatusCode'
@@ -38,7 +43,7 @@ describe('signIn use case', (): void => {
    *
    * @type {UserPF}
    */
-  const userInstance: UserPF = userPFMock
+  const userInstance: UserPF = { ...userPFMock, verify: true }
 
   /**
    * Mock STO for sign in user.
@@ -66,9 +71,10 @@ describe('signIn use case', (): void => {
 
     // Create a stub for the UserPFPrismaRepository
     userPFPrismaRepositoryStub = Sinon.createStubInstance(UserPFPrismaRepository)
+    userPFPrismaRepositoryStub.countSignInAttempt.resolves(true)
 
     // Instantiate the signInUseCase use case with the stubbed repository, stubbed bcrypt service and token service
-    SignInUseCaseStub = new SignInUseCase(userPFPrismaRepositoryStub, bcryptServiceStub, tokenServiceStub)
+    SignInUseCaseStub = new SignInUseCase(userPFPrismaRepositoryStub, bcryptServiceStub, tokenServiceStub, new SignInAttempts(userPFPrismaRepositoryStub))
   })
 
   /**
@@ -83,8 +89,7 @@ describe('signIn use case', (): void => {
    *
    * It mocks the repository methods to simulate a find user by email.
    * It mocks the methods bcrypt service to simulate compare Password.
-   * It mocks the methods of token service to simulate generation of
-   * access token and generation of refresh token.
+   * It mocks the methods of token service to simulate a new session.
    *
    * Verifies that the returned result in signin matches to expected result of the mock tokens.
    *
@@ -95,17 +100,15 @@ describe('signIn use case', (): void => {
 
     bcryptServiceStub.comparePassword.resolves(true)
 
-    tokenServiceStub.generateAccessToken.returns(tokenSummary.accessToken)
-    tokenServiceStub.generateRefreshToken.returns(tokenSummary.refreshToken)
+    tokenServiceStub.createSession.returns(tokenSummary)
 
-    const result: tokenSummary = await SignInUseCaseStub.execute(signInDTO)
+    const result: tokenSummary | twoFactorChallengeDTO = await SignInUseCaseStub.execute(signInDTO)
     const expectedResult: tokenSummary = tokenSummary
 
     expect(result).to.deep.equal(expectedResult)
     expect(userPFPrismaRepositoryStub.findByEmail.calledOnce).to.be.true
     expect(bcryptServiceStub.comparePassword.calledOnce).to.be.true
-    expect(tokenServiceStub.generateAccessToken.calledOnce).to.be.true
-    expect(tokenServiceStub.generateRefreshToken.calledOnce).to.be.true
+    expect(tokenServiceStub.createSession.calledOnceWith(userInstance, false)).to.be.true
   })
 
   /**
@@ -126,7 +129,7 @@ describe('signIn use case', (): void => {
     } catch (error: any) {
       expect(error).to.instanceOf(HttpError)
       expect((error as HttpError).status).to.be.equal(clientErrorStatusCodes.FORBIDDEN)
-      expect((error as HttpError).message).to.be.equal('user not found')
+      expect((error as HttpError).message).to.be.equal('incorrect email or password')
     }
   })
 
@@ -150,7 +153,55 @@ describe('signIn use case', (): void => {
     } catch (error: any) {
       expect(error).to.instanceOf(HttpError)
       expect((error as HttpError).status).to.be.equal(clientErrorStatusCodes.FORBIDDEN)
-      expect((error as HttpError).message).to.be.equal('incorrect password')
+      expect((error as HttpError).message).to.be.equal('incorrect email or password')
     }
+  })
+
+  describe('attempts', (): void => {
+    const signInAs = async (user: Partial<UserPF>, isRightPassword: boolean): Promise<string> => {
+      userPFPrismaRepositoryStub.findByEmail.resolves({ ...userInstance, ...user } as unknown as UserPF)
+      bcryptServiceStub.comparePassword.resolves(isRightPassword)
+
+      return await SignInUseCaseStub.execute(signInDTO).then(() => 'in', (error: HttpError) => error.message)
+    }
+
+    it('should lock the account at the last wrong password, for a while', async (): Promise<void> => {
+      expect(await signInAs({ failedAttempts: MAX_SIGN_IN_ATTEMPTS - 2 }, false)).to.equal('incorrect email or password')
+      expect(userPFPrismaRepositoryStub.lock.called).to.be.false
+
+      expect(await signInAs({ failedAttempts: MAX_SIGN_IN_ATTEMPTS - 1 }, false)).to.equal('too many attempts')
+      expect(userPFPrismaRepositoryStub.lock.firstCall.args[1].getTime()).to.be.greaterThan(Date.now())
+    })
+
+    it('should not check the password of a locked account, and open it when the time is up', async (): Promise<void> => {
+      expect(await signInAs({ lockedUntil: new Date(Date.now() + 1000) }, true)).to.equal('too many attempts')
+      expect(bcryptServiceStub.comparePassword.called).to.be.false
+
+      expect(await signInAs({ lockedUntil: new Date(Date.now() - 1000) }, true)).to.equal('in')
+      expect(userPFPrismaRepositoryStub.clearSignInAttempts.calledOnce).to.be.true
+    })
+
+    it('should not check the password when many tries at once used them all', async (): Promise<void> => {
+      userPFPrismaRepositoryStub.countSignInAttempt.resolves(false)
+
+      expect(await signInAs({}, true)).to.equal('too many attempts')
+      expect(bcryptServiceStub.comparePassword.called).to.be.false
+    })
+
+    it('should say that the email is not confirmed only with the right password', async (): Promise<void> => {
+      expect(await signInAs({ verify: false }, false)).to.equal('incorrect email or password')
+      expect(await signInAs({ verify: false }, true)).to.equal('email not verified')
+    })
+
+    it('should ask for a code instead of opening the session, without giving new tries', async (): Promise<void> => {
+      userPFPrismaRepositoryStub.findByEmail.resolves({ ...userInstance, twoFactorEnabled: true } as unknown as UserPF)
+      bcryptServiceStub.comparePassword.resolves(true)
+      tokenServiceStub.generateTwoFactorToken.returns('proof')
+
+      expect(await SignInUseCaseStub.execute({ ...signInDTO, remember: true })).to.deep.equal({ twoFactorToken: 'proof' })
+      expect(tokenServiceStub.createSession.called).to.be.false
+      expect(userPFPrismaRepositoryStub.clearSignInAttempts.called).to.be.false
+      expect(userPFPrismaRepositoryStub.forgiveSignInAttempt.calledOnce).to.be.true
+    })
   })
 })

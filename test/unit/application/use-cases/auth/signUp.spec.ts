@@ -5,8 +5,7 @@ import chalk from 'chalk'
 import sinon from 'sinon'
 
 // -DTO imports
-import { signUpDTO } from '@application/dtos/auth/signUp.dto'
-import { userSummaryDTO } from '@application/dtos/userPF/userSummary'
+import { signUpDTO, signUpResultDTO } from '@application/dtos/auth/signUp.dto'
 
 // -Use Case and domain entity imports
 import { SignUpUseCase } from '@application/use-cases/auth/signUpCaseUse'
@@ -16,6 +15,7 @@ import { UserPF } from '@domain/entities/userPF.entity'
 import { UserPFPrismaRepository } from '@infrastructure/repositories/prisma/userPF/userPFPrismaRepository'
 
 // -Services imports
+import { AccountMailer } from '@application/services/auth/accountMailer'
 import { BcryptService } from '@infrastructure/services/auth/bcrypt.service'
 
 // -Utility imports for HTTP responses and error handling
@@ -36,6 +36,7 @@ describe(chalk.hex('#c6a363').bold('signUp use-cases tests 🧪'), () => {
   describe('signUp use case', (): void => {
     let signUpUseCaseStub: SignUpUseCase
     let bcryptServiceStub: sinon.SinonStubbedInstance<BcryptService>
+    let accountMailerStub: sinon.SinonStubbedInstance<AccountMailer>
     let userPFPrismaRepositoryStub: sinon.SinonStubbedInstance<UserPFPrismaRepository>
 
     /**
@@ -60,11 +61,15 @@ describe(chalk.hex('#c6a363').bold('signUp use-cases tests 🧪'), () => {
       // Create a stub for the BcryptService
       bcryptServiceStub = sinon.createStubInstance(BcryptService)
 
+      // Create a stub for the AccountMailer
+      accountMailerStub = sinon.createStubInstance(AccountMailer)
+      accountMailerStub.sendLink.resolves(true)
+
       // Create a stub for the UserPFPrismaRepository
       userPFPrismaRepositoryStub = sinon.createStubInstance(UserPFPrismaRepository)
 
       // Instantiate the SignUpUseCase use case with the stubbed repository and stubbed bcrypt service
-      signUpUseCaseStub = new SignUpUseCase(userPFPrismaRepositoryStub, bcryptServiceStub)
+      signUpUseCaseStub = new SignUpUseCase(userPFPrismaRepositoryStub, bcryptServiceStub, accountMailerStub)
     })
 
     /**
@@ -89,9 +94,9 @@ describe(chalk.hex('#c6a363').bold('signUp use-cases tests 🧪'), () => {
 
       userPFPrismaRepositoryStub.create.resolves(userInstance)
 
-      const result: userSummaryDTO = await signUpUseCaseStub.execute(signUpDTO)
+      const result: signUpResultDTO = await signUpUseCaseStub.execute(signUpDTO)
 
-      const expectedResult: userSummaryDTO = {
+      const expectedResult: signUpResultDTO = {
         id: userInstance.id,
         email: userInstance.email,
         name: userInstance.name,
@@ -102,11 +107,13 @@ describe(chalk.hex('#c6a363').bold('signUp use-cases tests 🧪'), () => {
         idLenguage: userInstance.idLenguage,
         verify: userInstance.verify,
         createdAt: userInstance.createdAt,
-        updatedAt: userInstance.updatedAt
+        updatedAt: userInstance.updatedAt,
+        emailSent: true
       }
 
       expect(result).to.deep.equal(expectedResult)
       expect(userPFPrismaRepositoryStub.create.calledOnce).to.be.true
+      expect(accountMailerStub.sendLink.calledOnceWithExactly(userInstance, 'verifyEmail')).to.be.true
       expect(userPFPrismaRepositoryStub.findByEmail.calledOnce).to.be.true
       expect(userPFPrismaRepositoryStub.findByPhone.calledOnce).to.be.true
     })

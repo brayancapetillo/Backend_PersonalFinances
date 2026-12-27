@@ -9,6 +9,7 @@
 // -DTO imports
 import { tokenSummary } from '@application/dtos/auth/refreshToken.dto'
 import { signInDTO } from '@application/dtos/auth/signIn.dto'
+import { twoFactorChallengeDTO } from '@application/dtos/auth/twoFactor.dto'
 
 // -Entity's import
 import { UserPF } from '@domain/entities/userPF.entity'
@@ -17,6 +18,7 @@ import { UserPF } from '@domain/entities/userPF.entity'
 import { UserPFPrismaRepository } from '@infrastructure/repositories/prisma/userPF/userPFPrismaRepository'
 
 // -Services imports
+import { SignInAttempts } from '@application/services/auth/signInAttempts'
 import { BcryptService } from '@infrastructure/services/auth/bcrypt.service'
 import { TokenService } from '@infrastructure/services/jwt/token.service'
 
@@ -24,45 +26,73 @@ import { TokenService } from '@infrastructure/services/jwt/token.service'
 import { clientErrorStatusCodes } from '@shared/constants/http/clientErroStatusCode'
 import { HttpError } from '@shared/utils/error/httpError'
 
+/** The same for an email that does not exist and for a wrong password. */
+const WRONG_CREDENTIALS: string = 'incorrect email or password'
+
 /**
  * SignInUseCase class
  *
  * This class implements the logic for user sign-in. It validates the provided email and password,
- * and generates access and refresh tokens if the credentials are valid.
+ * and opens a session if the credentials are valid. With the two-step verification on, it only
+ * answers a token to come back with the code.
+ *
+ * After several wrong passwords in a row the account is locked for a while.
  */
 export class SignInUseCase {
+  /** Hash of a password nobody has, to compare against when the account does not exist. */
+  private decoy: Promise<string> | null = null
+
   /**
    * Constructs a SignInUseCase instance.
    *
    * @param UserPFRepository - An instance of UserPFPrismaRepository for database operations.
    * @param bcryptService - An instance of BcryptService for password comparison.
    * @param tokenService - An instance of TokenService for token generation.
+   * @param attempts - Counts the wrong passwords.
    */
   constructor (
     private readonly UserPFRepository: UserPFPrismaRepository,
     private readonly bcryptService: BcryptService,
-    private readonly tokenService: TokenService
+    private readonly tokenService: TokenService,
+    private readonly attempts: SignInAttempts
   ) {}
 
   /**
    * Executes the sign-in process.
    *
+   * An email that does not exist and a wrong password get the same answer, and
+   * take the same time: otherwise it would tell strangers who has an account.
+   * That the email is not confirmed, or that a code is missing, is said only to
+   * whoever knows the password.
+   *
    * @param signInDTO - The data transfer object containing the user's sign-in credentials.
-   * @returns A promise that resolves to a tokenSummary containing the access and refresh tokens.
-   * @throws HttpError if the user is not found or if the password is incorrect.
+   * @returns The session, or what is needed to continue with the second step.
+   * @throws HttpError if the credentials are wrong, the account is locked or its email is not confirmed.
    */
-  public async execute (signInDTO: signInDTO): Promise<tokenSummary> {
-    const user: UserPF | null = await this.UserPFRepository.findByEmail(signInDTO.email)
-    if (user === null) throw new HttpError(clientErrorStatusCodes.FORBIDDEN, 'user not found')
+  public async execute ({ email, password, remember = false }: signInDTO): Promise<tokenSummary | twoFactorChallengeDTO> {
+    const user: UserPF | null = await this.UserPFRepository.findByEmail(email)
+    if (user === null) {
+      this.decoy ??= this.bcryptService.hashPassword('nobody has this password')
+      await this.bcryptService.comparePassword(password, await this.decoy)
 
-    const isValidPassword: boolean = await this.bcryptService.comparePassword(signInDTO.password, user.password)
-    if (!isValidPassword) throw new HttpError(clientErrorStatusCodes.FORBIDDEN, 'incorrect password')
+      throw new HttpError(clientErrorStatusCodes.FORBIDDEN, WRONG_CREDENTIALS)
+    }
 
-    const accessToken: string = this.tokenService.generateAccessToken({ id: user.id, name: user.name })
-    const refreshToken: string = this.tokenService.generateRefreshToken({ id: user.id, name: user.name })
+    await this.attempts.count(user)
 
-    const tokens: tokenSummary = { accessToken, refreshToken }
+    const isValidPassword: boolean = await this.bcryptService.comparePassword(password, user.password)
+    if (!isValidPassword) return await this.attempts.fail(user, WRONG_CREDENTIALS)
 
-    return tokens
+    if (user.twoFactorEnabled) {
+      await this.attempts.forgive(user)
+
+      return { twoFactorToken: this.tokenService.generateTwoFactorToken(user.id, remember) }
+    }
+
+    await this.attempts.clear(user)
+
+    if (!user.verify) throw new HttpError(clientErrorStatusCodes.FORBIDDEN, 'email not verified')
+
+    return this.tokenService.createSession(user, remember)
   }
 }

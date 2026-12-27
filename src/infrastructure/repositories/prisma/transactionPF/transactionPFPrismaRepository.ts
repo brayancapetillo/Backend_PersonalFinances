@@ -10,17 +10,29 @@ import { categorySpend, ItransactionPFRepository } from '@domain/interfaces/tran
 // -Entity's import
 import { TransactionPF } from '@domain/entities/transactionPF.entity'
 
-// -DTO's import
+// -DTO's imports
+import { createTransactionPFDTO } from '@application/dtos/TransactionPF/createTransactionPF.dto'
+import { importLineDTO, importTransactionsDTO } from '@application/dtos/TransactionPF/importTransactions.dto'
 import { transactionFiltersDTO } from '@application/dtos/TransactionPF/transactionList.dto'
 
 // -Prisma's imports
-import { PrismaClient, transactionPF as prismaTransaction } from '@prisma/client'
+import { Prisma, PrismaClient, transactionPF as prismaTransaction } from '@prisma/client'
 
 // -Constant's import
-import { INCOME_CATEGORY_TYPE } from '@shared/constants/finance/categoryType'
+import { INCOME_CATEGORY_TYPE, isIncomeCategoryType } from '@shared/constants/finance/categoryType'
 
 // -Mapper's import
 import { toDomainTransactionPF } from '@infrastructure/mappers/transactionPF/transactionPFMapper'
+
+// -Balance's import
+import { applyToBalances, changeOf, undo, WITH_CATEGORY_TYPE } from '@infrastructure/repositories/prisma/account/accountBalance'
+import { NOON_OFFSET } from '@shared/constants/finance/schedule'
+
+/** Rows of each insert: SQL Server takes 2100 values at most. */
+const BATCH_SIZE: number = 200
+
+/** Time a whole statement has to be stored. */
+const IMPORT_TIMEOUT: number = 20000
 
 /**
  * @class TransactionPFPrismaRepository
@@ -34,14 +46,14 @@ export class TransactionPFPrismaRepository implements ItransactionPFRepository {
   }
 
   /**
-   * Persists a new transaction.
+   * Persists a new transaction and moves the balance of its account.
    *
    * @param {TransactionPF} transactionPF - The transaction to store.
    * @returns {Promise<TransactionPF>} The stored transaction.
    */
   public async create (transactionPF: TransactionPF): Promise<TransactionPF> {
-    const transaction: prismaTransaction | null = await this.prisma.transactionPF.create(
-      {
+    return await this.prisma.$transaction(async (client: Prisma.TransactionClient): Promise<TransactionPF> => {
+      const transaction = await client.transactionPF.create({
         data: {
           idCategory: transactionPF.idCategory,
           idAccount: transactionPF.idAccount,
@@ -50,12 +62,125 @@ export class TransactionPFPrismaRepository implements ItransactionPFRepository {
           description: transactionPF.description,
           createdAt: transactionPF.createdAt,
           idTransactionType: transactionPF.idTransactionType,
-          thirdParties: transactionPF.thirdParties
-        }
-      }
-    )
+          thirdParties: transactionPF.thirdParties,
+          movesBalance: true
+        },
+        include: WITH_CATEGORY_TYPE
+      })
 
-    return toDomainTransactionPF(transaction)
+      await applyToBalances(client, [changeOf(transaction)])
+
+      return toDomainTransactionPF(transaction)
+    })
+  }
+
+  /**
+   * Stores the lines of a statement and moves the balance once, by the sum.
+   *
+   * @param {importTransactionsDTO} statement - Lines to store.
+   * @returns {Promise<number>} How many were stored.
+   */
+  public async createMany (statement: importTransactionsDTO): Promise<number> {
+    const { idAccount, idTransactionType, movesBalance, lines } = statement
+
+    return await this.prisma.$transaction(async (client: Prisma.TransactionClient): Promise<number> => {
+      const categories = await client.category.findMany({
+        where: { id: { in: lines.map((line: importLineDTO) => line.idCategory) } },
+        include: { categoryType: true }
+      })
+      const incomes: Set<number> = new Set(categories.filter((category) => isIncomeCategoryType(category.categoryType.name)).map((category) => category.id))
+
+      for (let start = 0; start < lines.length; start += BATCH_SIZE) {
+        await client.transactionPF.createMany({
+          data: lines.slice(start, start + BATCH_SIZE).map((line: importLineDTO) => ({
+            idAccount,
+            idTransactionType,
+            movesBalance,
+            idCategory: line.idCategory,
+            amount: line.amount,
+            description: line.description,
+            thirdParties: false,
+            transactionDate: new Date(Date.parse(`${line.day}T00:00:00.000Z`) + NOON_OFFSET)
+          }))
+        })
+      }
+
+      if (movesBalance) {
+        await applyToBalances(client, lines.map((line: importLineDTO) => ({
+          idAccount,
+          delta: new Prisma.Decimal(incomes.has(line.idCategory) ? line.amount : -line.amount)
+        })))
+      }
+
+      return lines.length
+    }, { timeout: IMPORT_TIMEOUT })
+  }
+
+  /**
+   * Finds a transaction by its identifier, with the account that owns it.
+   *
+   * @param {number} id - Identifier of the transaction.
+   * @returns {Promise<TransactionPF | null>} The transaction, or null when it does not exist.
+   */
+  public async findById (id: number): Promise<TransactionPF | null> {
+    const transaction = await this.prisma.transactionPF.findUnique({ where: { id }, include: { account: true } })
+
+    return transaction !== null ? toDomainTransactionPF(transaction) : null
+  }
+
+  /**
+   * Replaces a transaction. What the old version did to its account is taken
+   * back and what the new one does is applied, so moving it to another account
+   * or category corrects every balance involved.
+   *
+   * @param {number} id - Identifier of the transaction.
+   * @param {createTransactionPFDTO} changes - The new values.
+   * @returns {Promise<TransactionPF | null>} Null when it was changed or removed meanwhile.
+   */
+  public async update (id: number, changes: createTransactionPFDTO): Promise<TransactionPF | null> {
+    return await this.prisma.$transaction(async (client: Prisma.TransactionClient): Promise<TransactionPF | null> => {
+      const previous = await client.transactionPF.findUnique({ where: { id }, include: WITH_CATEGORY_TYPE })
+      if (previous === null) return null
+
+      const { count } = await client.transactionPF.updateMany({
+        where: this.unchanged(previous),
+        data: {
+          idCategory: changes.idCategory,
+          idAccount: changes.idAccount,
+          amount: changes.amount,
+          transactionDate: changes.transactionDate,
+          description: changes.description,
+          idTransactionType: changes.idTransactionType,
+          thirdParties: changes.thirdParties
+        }
+      })
+      if (count === 0) return null
+
+      const updated = await client.transactionPF.findUniqueOrThrow({ where: { id }, include: WITH_CATEGORY_TYPE })
+      if (previous.movesBalance) await applyToBalances(client, [undo(changeOf(previous)), changeOf(updated)])
+
+      return toDomainTransactionPF(updated)
+    })
+  }
+
+  /**
+   * Removes a transaction and gives its account back what it moved.
+   *
+   * @param {number} id - Identifier of the transaction.
+   * @returns {Promise<boolean>} False when it was changed or removed meanwhile.
+   */
+  public async delete (id: number): Promise<boolean> {
+    return await this.prisma.$transaction(async (client: Prisma.TransactionClient): Promise<boolean> => {
+      const previous = await client.transactionPF.findUnique({ where: { id }, include: WITH_CATEGORY_TYPE })
+      if (previous === null) return false
+
+      const { count } = await client.transactionPF.deleteMany({ where: this.unchanged(previous) })
+      if (count === 0) return false
+
+      if (previous.movesBalance) await applyToBalances(client, [undo(changeOf(previous))])
+
+      return true
+    })
   }
 
   /**
@@ -82,7 +207,10 @@ export class TransactionPFPrismaRepository implements ItransactionPFRepository {
       },
       include: {
         category: { include: { categoryType: true } },
-        account: { include: { bank: true, accountType: true } }
+        account: { include: { bank: true, accountType: true } },
+        installmentPlan: { select: { months: true } },
+        // The photo itself is heavy: here it is enough to know there is one
+        receipt: { select: { idTransaction: true } }
       },
       orderBy: { transactionDate: filters.order },
       ...(filters.limit !== undefined ? { take: filters.limit } : {})
@@ -121,5 +249,22 @@ export class TransactionPFPrismaRepository implements ItransactionPFRepository {
     }
 
     return Array.from(totals.entries()).map(([idCategory, total]: [number, number]) => ({ idCategory, total }))
+  }
+
+  /**
+   * Finds a transaction only while it is still the one that was read. Without
+   * this, two windows saving at once would both take back the same amount.
+   *
+   * @private
+   * @param {prismaTransaction} transaction - Transaction as it was read.
+   * @returns {Prisma.transactionPFWhereInput}
+   */
+  private unchanged (transaction: prismaTransaction): Prisma.transactionPFWhereInput {
+    return {
+      id: transaction.id,
+      idAccount: transaction.idAccount,
+      idCategory: transaction.idCategory,
+      amount: transaction.amount
+    }
   }
 }

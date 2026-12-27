@@ -27,9 +27,10 @@ export class GetCategoriesUseCase {
   /**
    * Executes the process of retrieving the list of categories.
    *
+   * @param {number} idUser - The caller, taken from the access token.
    * @returns {Category[]} A promise that resolves to an array of Category entities.
    */
-  public async execute (): Promise<Category[]> {
-    return await this.categoryRepository.getCategories()
+  public async execute (idUser: number): Promise<Category[]> {
+    return await this.categoryRepository.getCategories(idUser)
   }
 }

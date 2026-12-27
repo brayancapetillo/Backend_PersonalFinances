@@ -1,55 +1,50 @@
 /**
  * @file createcreateTransactionPFUseCase.ts
  * @description This use case handles the creation of a personal finance transaction.
- * It includes validation for the existence of the account and constructs a new transaction entity.
+ * It checks what the transaction points at and constructs a new transaction entity.
  *
  * @module UseCases/TransactionPF
  */
-// -Entity imports
+// -Entity import
 import { TransactionPF } from '@domain/entities/transactionPF.entity'
-import { Account } from '@domain/entities/account.entity'
 
 // -DTO imports
 import { createTransactionPFDTO } from '@application/dtos/TransactionPF/createTransactionPF.dto'
 
-// -Repository imports
-import { TransactionPFPrismaRepository } from '@infrastructure/repositories/prisma/transactionPF/transactionPFPrismaRepository'
-import { AccountPrismaRepository } from '@infrastructure/repositories/prisma/account/accountPrismaRepository'
+// -Service import
+import { MovementAccess } from '@application/services/movement/movementAccess'
 
-// -Utility imports for HTTP responses and error handling
-import { clientErrorStatusCodes } from '@shared/constants/http/clientErroStatusCode'
-import { HttpError } from '@shared/utils/error/httpError'
+// -Repository import
+import { TransactionPFPrismaRepository } from '@infrastructure/repositories/prisma/transactionPF/transactionPFPrismaRepository'
 
 /**
  * CreateTransactionPFUseCase class
  *
  * This class implements the logic for creating a personal finance transaction.
- * It validates if the account exists in the repository and constructs a new transaction entity.
+ * Storing it also moves the balance of its account.
  */
 export class CreateTransactionPFUseCase {
   /**
    * Constructs a CreateTransactionPFUseCase instance.
    *
    * @param {TransactionPFPrismaRepository} TransactionPFRepository - An instance of TransactionPFPrismaRepository for database operations.
-   * @param {AccountPrismaRepository} AccountRepository - An instance of AccountPrismaRepository for account-related database operations.
+   * @param {MovementAccess} movementAccess - Checks the account, the category and the type.
    */
   constructor (
     private readonly TransactionPFRepository: TransactionPFPrismaRepository,
-    private readonly AccountRepository: AccountPrismaRepository
+    private readonly movementAccess: MovementAccess
   ) {}
 
   /**
    * Executes the transaction creation process.
    *
    * @param {createTransactionPFDTO} createTransactionPF - The data transfer object containing transaction details.
+   * @param {number} idUser - The caller, taken from the access token.
    * @returns {Promise<TransactionPF>} - A promise that resolves to a TransactionPF entity containing the created transaction's details.
-   * @throws {HttpError} - HttpError if the account does not exist.
+   * @throws {HttpError} - HttpError if the account is not of the caller, or the category or the type do not exist.
    */
-  public async execute (createTransactionPF: createTransactionPFDTO): Promise<TransactionPF> {
-    const existAccount: Account | null = await this.AccountRepository.findById(createTransactionPF.idAccount)
-    if (existAccount === null) throw new HttpError(clientErrorStatusCodes.MISDIRECTED_REQUEST, 'invalid account in transaction')
-
-    // TODO: Add validation for exist Category ans Transaction Type
+  public async execute (createTransactionPF: createTransactionPFDTO, idUser: number): Promise<TransactionPF> {
+    await this.movementAccess.validate(createTransactionPF, idUser)
 
     const transactionPF: TransactionPF = new TransactionPF(
       0,

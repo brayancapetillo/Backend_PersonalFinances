@@ -8,5 +8,5 @@ export const signUpMock: signUpDTO = {
   phone: '0000000000',
   idSex: 1,
   idLenguage: 1,
-  password: 'password123'
+  password: 'Password123#'
 }

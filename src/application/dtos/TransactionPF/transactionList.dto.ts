@@ -28,6 +28,8 @@ export interface transactionListItemDTO {
   createdAt: Date
   idCategory: number
   categoryName: string
+  /** True when the user created the category, so its name is not to be translated */
+  isOwnCategory: boolean
   idCategoryType: number
   categoryTypeName: string
   /**
@@ -36,6 +38,12 @@ export interface transactionListItemDTO {
    * required / optional / not required and says nothing about direction.
    */
   isIncome: boolean
+  /** Whether it counts in the balance of its account. */
+  movesBalance: boolean
+  /** Which payment it is, for the ones of a purchase in installments. */
+  installment: { number: number, months: number } | null
+  /** Whether it has the photo of its receipt. */
+  hasReceipt: boolean
   idAccount: number
   accountName: string
   bankName: string

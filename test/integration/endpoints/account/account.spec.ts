@@ -75,12 +75,13 @@ describe(chalk.hex('#c6a363').bold('Account endpoints tests 🛤️'), () => {
   let idSecundAccount: number = 0
   let sandbox: sinon.SinonSandbox
   let token: string = ''
+  let idUser: number = 0
 
   /**
    * Setup the token for integration test
    */
   before(async (): Promise<void> => {
-    token = await generateTokenIT()
+    ({ token, idUser } = await generateTokenIT())
   })
 
   describe('POST /account/', (): void => {
@@ -93,8 +94,8 @@ describe(chalk.hex('#c6a363').bold('Account endpoints tests 🛤️'), () => {
     beforeEach((): void => {
       sandbox = sinon.createSandbox()
 
-      requestBody = { ...createAccountMock }
-      requestTwoBody = { ...createSecundAccountMock }
+      requestBody = { ...createAccountMock, idUser }
+      requestTwoBody = { ...createSecundAccountMock, idUser }
     })
 
     /**
@@ -185,28 +186,15 @@ describe(chalk.hex('#c6a363').bold('Account endpoints tests 🛤️'), () => {
     })
 
     /**
-     * Test error handling when an invalid user ID is provided.
+     * The owner of an account is whoever sends the request, whatever its body says.
      *
-     * Verifies that the system returns an appropriate error response
-     * when attempting to create an account with an invalid user ID.
-     *
-     * @throws {HttpError} - If the user is invalid.
      * @returns {Promise<void>}
      */
-    it('should return an error if the user is invalid', async (): Promise<void> => {
-      requestBody.idUser = 9999999999
-      // Make the HTTP request to the post account endpoint
-      const response = await chai.request(app).post('/_api/v/account/').set('Authorization', `Bearer ${token}`).send(requestBody)
+    it('should not open an account for somebody else', async (): Promise<void> => {
+      const response = await chai.request(app).post('/_api/v/account/').set('Authorization', `Bearer ${token}`).send({ ...requestBody, idUser: idUser + 1, accountNumber: '5555555555555555' })
 
-      // Verify response headers
-      expect(response.headers['content-type']).to.include('application/json')
-      expect(response.status).to.equal(clientErrorStatusCodes.UNPROCESSABLE_ENTITY)
-
-      // Verify response body
-      const { body } = response
-      expect(body).to.have.property('success', false)
-      expect(body).to.have.property('error')
-      expect(body).to.have.property('message', 'invalid user Id')
+      expect(response.status).to.equal(successStatusCodes.CREATED)
+      expect(response.body.data.idUser).to.equal(idUser)
     })
 
     /**

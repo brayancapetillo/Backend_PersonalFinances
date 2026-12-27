@@ -9,6 +9,10 @@
 import chalk from 'chalk'
 import app from './app'
 
+// -Scheduler's imports
+import { SCHEDULED_TASKS } from './scheduledTasks'
+import { SchedulerService } from '@infrastructure/services/scheduler/scheduler.service'
+
 /**
  * Main function to start the server.
  * It listens on the port defined in the application configuration
@@ -17,6 +21,9 @@ import app from './app'
 const main = (): void => {
   // Start the server and listen on the specified PORT
   app.listen(app.get('PORT'))
+
+  // Start what the server does on its own; the tests import `app` directly, so they never start it
+  new SchedulerService(SCHEDULED_TASKS).start()
 
   console.log((chalk.hex('#464998').bold('Server Running On Port') + chalk.hex('#464998').bold(' ⪢ ⪢ ⪢ ⪢ ⪢ ') + chalk.hex('#25e49b').bold(app.get('PORT') + chalk.hex('#464998').bold(' ⪡ ⪡ ⪡ ⪡ ⪡'))))
 }

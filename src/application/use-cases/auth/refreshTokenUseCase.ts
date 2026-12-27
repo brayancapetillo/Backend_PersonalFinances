@@ -7,8 +7,13 @@
  */
 
 // -DTO imports
-import { refreshTokenDTO, tokenSummary } from '@application/dtos/auth/refreshToken.dto'
-import { signInSummary } from '@application/dtos/auth/signIn.dto'
+import { refreshTokenDTO, refreshTokenPayload, tokenSummary } from '@application/dtos/auth/refreshToken.dto'
+
+// -Entity's import
+import { UserPF } from '@domain/entities/userPF.entity'
+
+// -Repository's import
+import { UserPFPrismaRepository } from '@infrastructure/repositories/prisma/userPF/userPFPrismaRepository'
 
 // -Services imports
 import { TokenService } from '@infrastructure/services/jwt/token.service'
@@ -27,26 +32,33 @@ export class RefreshTokenUseCase {
    * Constructs a RefreshTokenUseCase instance.
    *
    * @param tokenService - An instance of TokenService for handling token operations.
+   * @param userRepository - Tells whether the user still exists and the session is still good.
    */
-  constructor (private readonly tokenService: TokenService) {}
+  constructor (
+    private readonly tokenService: TokenService,
+    private readonly userRepository: UserPFPrismaRepository
+  ) {}
 
   /**
    * Executes the refresh token process.
+   *
+   * The signature only proves that the token was issued here. The user is read
+   * again because the account may be gone, or its password may have been
+   * recovered, which closes the sessions opened before.
    *
    * @param dataRefreshToken - The data transfer object containing the refresh token.
    * @returns A tokenSummary containing the new access and refresh tokens.
    * @throws HttpError if the refresh token is invalid.
    */
-  public execute (dataRefreshToken: refreshTokenDTO): tokenSummary {
-    const decodedRefreshToken: signInSummary | null = this.tokenService.verifyRefreshToken(dataRefreshToken.refreshToken)
+  public async execute (dataRefreshToken: refreshTokenDTO): Promise<tokenSummary> {
+    const decodedRefreshToken: refreshTokenPayload | null = this.tokenService.verifyRefreshToken(dataRefreshToken.refreshToken)
 
     if (decodedRefreshToken === null) throw new HttpError(clientErrorStatusCodes.UNAUTHORIZED, 'invalid refresh token')
 
-    const newAccessToken = this.tokenService.generateAccessToken(decodedRefreshToken)
-    const newRefreshToken = this.tokenService.generateRefreshToken(decodedRefreshToken)
+    const user: UserPF | null = await this.userRepository.findById(decodedRefreshToken.id)
+    const isClosed: boolean = user?.sessionsValidFrom != null && decodedRefreshToken.iat * 1000 < user.sessionsValidFrom.getTime()
+    if (user === null || isClosed) throw new HttpError(clientErrorStatusCodes.UNAUTHORIZED, 'invalid refresh token')
 
-    const newTokens: tokenSummary = { accessToken: newAccessToken, refreshToken: newRefreshToken }
-
-    return newTokens
+    return this.tokenService.createSession(user, decodedRefreshToken.isRemembered)
   }
 }

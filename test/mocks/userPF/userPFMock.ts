@@ -9,7 +9,7 @@ export const userPFMock: UserPF = new UserPF(
   '1234567789',
   1,
   1,
-  'password123',
+  'Password123#',
   false,
   new Date(),
   new Date()

@@ -4,9 +4,6 @@
 # Compiled binary addons (https://nodejs.org/api/addons.html)
 node_modules/
 
-# Prisma directories
-prisma/migrations/
-
 # build / generate output
 dist/
 
@@ -14,6 +11,7 @@ dist/
 .env
 .env.development.local
 .env.production.local
+.env.test.local
 .env.local
 
 # TypeScript cache

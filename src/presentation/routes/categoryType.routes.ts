@@ -1,6 +1,6 @@
 /**
- * @file category.routes.ts
- * @description Defines routes related to category operations.
+ * @file categoryType.routes.ts
+ * @description Defines routes related to category type operations.
  */
 
 // -Express imports
@@ -10,37 +10,37 @@ import { Router } from 'express'
 import prisma from '@infrastructure/database/prisma/prismaClient'
 
 // -Repository's imports
-import { CategoryPrismaRepository } from '@infrastructure/repositories/prisma/category/categoryPrismaRepository'
+import { CategoryTypePrismaRepository } from '@infrastructure/repositories/prisma/categoryType/categoryTypePrismaRepository'
 
 // -Controller's imports
-import { CategoryController } from '@presentation/controllers/category.controller'
+import { CategoryTypeController } from '@presentation/controllers/categoryType.controller'
 
 // -Middleware's imports
 import { verifyAuth } from '@presentation/middlewares/jwt/verifyAuth'
 
 // -Use Case's imports
-import { GetCategoriesUseCase } from '@application/use-cases/category/getCategoriesUseCase'
+import { GetCategoriesTypeUseCase } from '@application/use-cases/categoryType/getCategoriesTypeUseCase'
 
 // Create an instance of the Express router
 const router = Router()
 
-// Create an instance of the category prisma repository
-const categoryPrismaRepository = new CategoryPrismaRepository(prisma)
+// Create an instance of the category type prisma repository
+const categoryTypePrismaRepository = new CategoryTypePrismaRepository(prisma)
 
-// Create an instance of the use case for category
-const getCategoriesUseCase = new GetCategoriesUseCase(categoryPrismaRepository)
+// Create an instance of the use case for category type
+const getCategoriesTypeUseCase = new GetCategoriesTypeUseCase(categoryTypePrismaRepository)
 
-// Create an instance of the category controller
-const categoryController = new CategoryController(getCategoriesUseCase)
+// Create an instance of the category type controller
+const categoryTypeController = new CategoryTypeController(getCategoriesTypeUseCase)
 
 /**
  * @route GET /
- * @description Retrieves the list of categories.
+ * @description Retrieves the list of category types.
  * @access Private - Requires authentication.
  * @middleware verifyAuth - Validates the authentication token.
- * @returns {successResponseOptions<Category[]>} 200 - An array of categories.
+ * @returns {successResponseOptions<CategoryType[]>} 200 - An array of category types.
  * @returns {errorResponse} 500 - Internal server error.
  */
-router.get('/', verifyAuth, categoryController.getCategories.bind(categoryController))
+router.get('/', verifyAuth, categoryTypeController.getCategoriesType.bind(categoryTypeController))
 
 export { router }

@@ -61,16 +61,16 @@ export class GetBudgetOverviewUseCase {
       this.budgetRepository.findByUserInRange(idUser, from, to),
       this.transactionRepository.sumExpensesByCategory(idUser, from, to),
       this.transactionRepository.sumExpensesByCategory(idUser, this.historyStart(from), from),
-      this.categoryRepository.getCategories()
+      this.categoryRepository.getCategories(idUser)
     ])
 
     const spentByCategory: Map<number, number> = this.toMap(spending)
     const historyByCategory: Map<number, number> = this.toMap(history)
-    const nameByCategory: Map<number, string> = new Map(categories.map((category: Category): [number, string] => [category.id, category.name]))
+    const categoryById: Map<number, Category> = new Map(categories.map((category: Category): [number, Category] => [category.id, category]))
 
     return {
       budgets: this.toBudgetItems(budgets, spentByCategory),
-      unbudgeted: this.toUnbudgeted(budgets, spending, historyByCategory, nameByCategory)
+      unbudgeted: this.toUnbudgeted(budgets, spending, historyByCategory, categoryById)
     }
   }
 
@@ -87,6 +87,8 @@ export class GetBudgetOverviewUseCase {
       id: budget.id,
       idCategory: budget.idCategory,
       categoryName: budget.category?.name ?? '—',
+      isOwnCategory: budget.category?.isOwn ?? false,
+      idCategoryType: budget.category?.idCategoryType ?? 0,
       amount: this.round(budget.amount),
       spent: this.round(spentByCategory.get(budget.idCategory) ?? 0),
       startDate: budget.startDate,
@@ -105,14 +107,14 @@ export class GetBudgetOverviewUseCase {
    * @param {Budget[]} budgets - Budgets overlapping the period.
    * @param {categorySpend[]} spending - Spending of the period.
    * @param {Map<number, number>} historyByCategory - Spending of the preceding months.
-   * @param {Map<number, string>} nameByCategory - Category names, by identifier.
+   * @param {Map<number, Category>} categoryById - Categories of the user, by identifier.
    * @returns {unbudgetedCategoryDTO[]}
    */
   private toUnbudgeted (
     budgets: Budget[],
     spending: categorySpend[],
     historyByCategory: Map<number, number>,
-    nameByCategory: Map<number, string>
+    categoryById: Map<number, Category>
   ): unbudgetedCategoryDTO[] {
     const budgeted: Set<number> = new Set(budgets.map((budget: Budget) => budget.idCategory))
 
@@ -120,7 +122,9 @@ export class GetBudgetOverviewUseCase {
       .filter((row: categorySpend) => !budgeted.has(row.idCategory))
       .map((row: categorySpend) => ({
         idCategory: row.idCategory,
-        categoryName: nameByCategory.get(row.idCategory) ?? '—',
+        categoryName: categoryById.get(row.idCategory)?.name ?? '—',
+        isOwnCategory: categoryById.get(row.idCategory)?.isOwn ?? false,
+        idCategoryType: categoryById.get(row.idCategory)?.idCategoryType ?? 0,
         spent: this.round(row.total),
         suggested: this.round(this.suggestionFor(row, historyByCategory))
       }))

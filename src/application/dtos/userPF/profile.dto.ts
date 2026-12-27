@@ -8,7 +8,7 @@
 import { UserPF } from '@domain/entities/userPF.entity'
 
 /** What the settings screen reads. Never carries the password hash. */
-export type profileDTO = Pick<UserPF, 'id' | 'email' | 'photo' | 'createdAt'> & updateProfileDTO
+export type profileDTO = Pick<UserPF, 'id' | 'email' | 'photo' | 'twoFactorEnabled' | 'createdAt'> & updateProfileDTO
 
 /**
  * Body accepted by `PUT /user/profile`.

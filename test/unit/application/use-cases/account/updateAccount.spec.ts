@@ -91,7 +91,7 @@ describe('updateAccount use case', (): void => {
     accountPrismaRepositoryStub.findByAccountNumber.resolves(null)
     accountPrismaRepositoryStub.update.resolves(updateAccountInstance)
 
-    const result: Account = await updateAccountUseCase.execute(accountInstance.id, updateAccountDTO)
+    const result: Account = await updateAccountUseCase.execute(accountInstance.id, accountInstance.idUser, updateAccountDTO)
 
     expect(result).to.be.instanceOf(Account)
     expect(result).to.deep.equal(updateAccountInstance)
@@ -113,7 +113,7 @@ describe('updateAccount use case', (): void => {
     accountPrismaRepositoryStub.findById.resolves(null)
 
     try {
-      await updateAccountUseCase.execute(accountInstance.id, updateAccountDTO)
+      await updateAccountUseCase.execute(accountInstance.id, accountInstance.idUser, updateAccountDTO)
       expect(accountPrismaRepositoryStub.findById.calledOnce).to.be.true
       expect.fail('Expected error not thrown')
     } catch (error: any) {
@@ -135,10 +135,11 @@ describe('updateAccount use case', (): void => {
    */
   it('should throw an error if the number account is already registered', async (): Promise<void> => {
     updateAccountDTO.accountNumber = otherAccountInstance.accountNumber
+    accountPrismaRepositoryStub.findById.resolves(accountInstance)
     accountPrismaRepositoryStub.findByAccountNumber.resolves(otherAccountInstance)
 
     try {
-      await updateAccountUseCase.execute(accountInstance.id, updateAccountDTO)
+      await updateAccountUseCase.execute(accountInstance.id, accountInstance.idUser, updateAccountDTO)
       expect(accountPrismaRepositoryStub.findByAccountNumber.calledOnceWith(updateAccountDTO.accountNumber)).to.be.true
       expect.fail('Expected error not thrown')
     } catch (error: any) {
@@ -146,5 +147,22 @@ describe('updateAccount use case', (): void => {
       expect((error as HttpError).status).to.be.equal(clientErrorStatusCodes.CONFLICT)
       expect((error as HttpError).message).to.be.equal('account number is already registered')
     }
+  })
+
+  it('should refuse the account of somebody else, and touch nothing', async (): Promise<void> => {
+    accountPrismaRepositoryStub.findById.resolves(accountInstance)
+
+    const error: HttpError = await updateAccountUseCase.execute(accountInstance.id, accountInstance.idUser + 1, updateAccountDTO).then(() => expect.fail('Expected error not thrown'), (reason: HttpError) => reason)
+
+    expect(error.status).to.equal(clientErrorStatusCodes.FORBIDDEN)
+    expect(accountPrismaRepositoryStub.update.called).to.be.false
+  })
+
+  it('should not write back the balance when it did not come in the request', async (): Promise<void> => {
+    accountPrismaRepositoryStub.findById.resolves(accountInstance)
+
+    await updateAccountUseCase.execute(accountInstance.id, accountInstance.idUser, { name: 'Ahorro' })
+
+    expect(accountPrismaRepositoryStub.update.firstCall.args[1]).to.include({ name: 'Ahorro', balance: undefined })
   })
 })

@@ -296,6 +296,7 @@ describe(chalk.hex('#c6a363').bold('Account controller tests 🧑‍⚖️'), ()
       // Mock to request
       req = {
         params: { id: String(updateAccountInstance.id) },
+        user: { id: updateAccountInstance.idUser, name: 'owner' },
         body: updateAccountDTO
       }
     })

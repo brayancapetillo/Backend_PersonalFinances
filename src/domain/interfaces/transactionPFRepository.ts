@@ -12,6 +12,7 @@ import { TransactionPF } from '@domain/entities/transactionPF.entity'
 
 // -DTO's imports
 import { createTransactionPFDTO } from '@application/dtos/TransactionPF/createTransactionPF.dto'
+import { importTransactionsDTO } from '@application/dtos/TransactionPF/importTransactions.dto'
 import { transactionFiltersDTO } from '@application/dtos/TransactionPF/transactionList.dto'
 
 /**
@@ -30,6 +31,8 @@ export interface categorySpend {
 export interface ItransactionPFRepository {
   /** Stores a transaction and moves the balance of its account. */
   create: (transactionPF: TransactionPF) => Promise<TransactionPF>
+  /** Stores the lines of a statement, all of them or none, and says how many. */
+  createMany: (statement: importTransactionsDTO) => Promise<number>
   /** A transaction with its account, or null when it does not exist. */
   findById: (id: number) => Promise<TransactionPF | null>
   /** Replaces a transaction and corrects the balances; null when somebody else changed it first. */

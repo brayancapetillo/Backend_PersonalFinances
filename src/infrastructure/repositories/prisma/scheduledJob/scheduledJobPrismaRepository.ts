@@ -22,8 +22,8 @@ import { applyToBalances, changeOf, WITH_CATEGORY_TYPE } from '@infrastructure/r
 // - Mapper's imports
 import { toDomainScheduledJob } from '@infrastructure/mappers/scheduledJob/scheduledJobMapper'
 
-/** Hours added to a day to date its transaction at noon in Mexico: any nearby time zone reads the same day. */
-const NOON_OFFSET: number = 18 * 60 * 60 * 1000
+// -Constant's import
+import { NOON_OFFSET } from '@shared/constants/finance/schedule'
 
 /** Relations every read brings along. */
 const RELATIONS = { account: true, category: { include: { categoryType: true } } } as const

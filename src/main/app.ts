@@ -25,6 +25,8 @@ app.use(morgan('dev'))
 // Only the pages of the application can read the answers and send the cookie of the session
 app.use(cors({ origin: new URL(conenv.APP_URL).origin, credentials: true }))
 app.use(express.urlencoded({ extended: false }))
+// A receipt or a bank statement take more than the 100 kB of the rest
+app.use('/_api/v/transaction', express.json({ limit: '1mb' }))
 app.use(express.json())
 app.use(cookieParser())
 app.use(passport.initialize())

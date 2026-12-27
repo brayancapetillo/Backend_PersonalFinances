@@ -32,3 +32,20 @@ export async function ownedTransaction (repository: TransactionPFPrismaRepositor
 
   return transaction
 }
+
+/**
+ * A transaction of the caller that can be changed on its own. The payments of a
+ * purchase in installments cannot: the debt belongs to the whole purchase.
+ *
+ * @param {TransactionPFPrismaRepository} repository - Where it is read from.
+ * @param {number} transactionId - Transaction to read.
+ * @param {number} idUser - The caller, taken from the access token.
+ * @returns {Promise<TransactionPF>}
+ * @throws {HttpError} When it is not of the caller, or is a payment of a plan.
+ */
+export async function editableTransaction (repository: TransactionPFPrismaRepository, transactionId: number, idUser: number): Promise<TransactionPF> {
+  const transaction: TransactionPF = await ownedTransaction(repository, transactionId, idUser)
+  if (transaction.installment !== null) throw new HttpError(clientErrorStatusCodes.CONFLICT, 'the transaction belongs to a purchase in installments')
+
+  return transaction
+}

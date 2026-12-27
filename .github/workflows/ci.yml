@@ -28,6 +28,35 @@ jobs:
       - run: npm run typecheck
       - run: npm run test:unit
 
+  integration:
+    name: Integration tests
+    runs-on: ubuntu-latest
+    services:
+      database:
+        image: mcr.microsoft.com/mssql/server:2022-latest
+        env:
+          ACCEPT_EULA: Y
+          MSSQL_SA_PASSWORD: Only-for-CI-1
+        ports: ['1433:1433']
+        options: >-
+          --health-cmd "/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P Only-for-CI-1 -Q 'SELECT 1'"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      # The database exists only while this job runs
+      DATABASE_URL: sqlserver://localhost:1433;database=PersonalFinances_test;user=sa;password=Only-for-CI-1;encrypt=true;trustServerCertificate=true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npx prisma generate
+      - run: cp .env.test.example .env.test.local
+      - run: npm run test:integration
+
   messages:
     name: Commit messages
     if: github.event_name == 'pull_request' && github.base_ref == 'develop'

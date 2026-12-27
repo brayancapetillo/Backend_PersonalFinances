@@ -55,7 +55,7 @@ export class CreateBudgetUseCase {
       throw new HttpError(clientErrorStatusCodes.BAD_REQUEST, 'startDate must be before endDate')
     }
 
-    const categories: Category[] = await this.categoryRepository.getCategories()
+    const categories: Category[] = await this.categoryRepository.getCategories(createBudget.idUser)
     const category: Category | undefined = categories.find((item: Category) => item.id === createBudget.idCategory)
 
     if (category === undefined) throw new HttpError(clientErrorStatusCodes.NOT_FOUND, 'category not found')

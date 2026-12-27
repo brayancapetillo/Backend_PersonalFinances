@@ -8,3 +8,6 @@ export const JOB_FREQUENCIES: readonly [jobFrequency, ...jobFrequency[]] = ['sem
  * and near midnight it would register the payroll a day early or late.
  */
 export const SCHEDULE_TIME_ZONE: string = 'America/Mexico_City'
+
+/** Noon in Mexico City, in milliseconds from midnight UTC: far enough from both edges of the day. */
+export const NOON_OFFSET: number = 18 * 60 * 60 * 1000

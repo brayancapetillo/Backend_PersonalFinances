@@ -21,6 +21,8 @@ export function toListItem (plan: InstallmentPlan): installmentPlanListItemDTO {
     accountName: plan.account?.name ?? '',
     idCategory: plan.idCategory,
     categoryName: plan.category?.name ?? '',
+    isOwnCategory: plan.category?.isOwn ?? false,
+    idCategoryType: plan.category?.idCategoryType ?? 0,
     description: plan.description,
     totalAmount: plan.totalAmount,
     months: plan.months,

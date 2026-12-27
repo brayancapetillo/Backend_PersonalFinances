@@ -9,6 +9,9 @@
 import chalk from 'chalk'
 import app from './app'
 
+// -Configuration's import
+import { conenv } from '@shared/config/config'
+
 // -Scheduler's imports
 import { SCHEDULED_TASKS } from './scheduledTasks'
 import { SchedulerService } from '@infrastructure/services/scheduler/scheduler.service'
@@ -20,7 +23,11 @@ import { SchedulerService } from '@infrastructure/services/scheduler/scheduler.s
  */
 const main = (): void => {
   // Start the server and listen on the specified PORT
-  app.listen(app.get('PORT'))
+  if (conenv.HOST === '') app.listen(conenv.PORT)
+  else app.listen(conenv.PORT, conenv.HOST)
+
+  // Whoever keeps it running has gone: a new one will start its own
+  process.once('disconnect', () => process.exit())
 
   // Start what the server does on its own; the tests import `app` directly, so they never start it
   new SchedulerService(SCHEDULED_TASKS).start()

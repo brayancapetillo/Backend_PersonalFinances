@@ -19,6 +19,10 @@ export interface periodTotalsDTO {
 export interface categoryExpenseDTO {
   idCategory: number
   name: string
+  /** True when the user created the category, so its name is not to be translated */
+  isOwnCategory: boolean
+  /** Its type, which is what gives it a colour on the screens */
+  idCategoryType: number
   amount: number
 }
 

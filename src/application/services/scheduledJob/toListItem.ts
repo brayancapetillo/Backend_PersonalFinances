@@ -26,6 +26,8 @@ export function toListItem (job: ScheduledJob): scheduledJobListItemDTO {
     accountName: job.account?.name ?? '',
     idCategory: job.idCategory,
     categoryName: job.category?.name ?? '',
+    isOwnCategory: job.category?.isOwn ?? false,
+    idCategoryType: job.category?.idCategoryType ?? 0,
     isIncome: isIncomeCategoryType(job.category?.categoryType?.name),
     idTransactionType: job.idTransactionType,
     name: job.name,

@@ -6,7 +6,7 @@
  */
 
 // -Service's import
-import { ownedTransaction } from '@application/services/movement/transactionAccess'
+import { editableTransaction } from '@application/services/movement/transactionAccess'
 
 // -Repository's import
 import { TransactionPFPrismaRepository } from '@infrastructure/repositories/prisma/transactionPF/transactionPFPrismaRepository'
@@ -29,7 +29,7 @@ export class DeleteTransactionPFUseCase {
    * @throws {HttpError} When it is not of the caller, or was changed meanwhile.
    */
   public async execute (transactionId: number, idUser: number): Promise<void> {
-    await ownedTransaction(this.transactionRepository, transactionId, idUser)
+    await editableTransaction(this.transactionRepository, transactionId, idUser)
 
     if (!await this.transactionRepository.delete(transactionId)) {
       throw new HttpError(clientErrorStatusCodes.CONFLICT, 'the transaction was changed by another request')

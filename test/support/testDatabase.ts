@@ -40,11 +40,16 @@ export const cleanDatabase = async (): Promise<void> => {
 
   // From the ones that point to others to the ones that are pointed at
   await prisma.transfer.deleteMany()
+  await prisma.receipt.deleteMany()
   await prisma.transactionPF.deleteMany()
+  await prisma.installmentPlan.deleteMany()
   await prisma.scheduledJob.deleteMany()
   await prisma.budget.deleteMany()
   await prisma.goal.deleteMany()
   await prisma.account.deleteMany()
+  await prisma.category.deleteMany({ where: { idUser: { not: null } } })
+  await prisma.pushSubscription.deleteMany()
+  await prisma.sentNotice.deleteMany()
   await prisma.emailToken.deleteMany()
   await prisma.recoveryCode.deleteMany()
   await prisma.userPF.deleteMany()

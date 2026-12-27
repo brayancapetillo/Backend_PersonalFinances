@@ -9,4 +9,9 @@ export class Category {
     /** Who created it; null when it is shared by everybody */
     public readonly idUser: number | null = null
   ) {}
+
+  /** Whether its user wrote the name: the shared ones are in English and each client translates them. */
+  public get isOwn (): boolean {
+    return this.idUser !== null
+  }
 }

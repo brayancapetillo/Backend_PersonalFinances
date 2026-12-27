@@ -38,6 +38,10 @@ export interface transactionListItemDTO {
   isIncome: boolean
   /** Whether it counts in the balance of its account. */
   movesBalance: boolean
+  /** Which payment it is, for the ones of a purchase in installments. */
+  installment: { number: number, months: number } | null
+  /** Whether it has the photo of its receipt. */
+  hasReceipt: boolean
   idAccount: number
   accountName: string
   bankName: string

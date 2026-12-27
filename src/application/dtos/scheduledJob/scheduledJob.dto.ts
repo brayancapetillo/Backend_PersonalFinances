@@ -14,6 +14,10 @@ export interface scheduledJobListItemDTO {
   accountName: string
   idCategory: number
   categoryName: string
+  /** True when the user created the category, so its name is not to be translated */
+  isOwnCategory: boolean
+  /** Its type, which is what gives it a colour on the screens */
+  idCategoryType: number
   isIncome: boolean
   idTransactionType: number
   name: string

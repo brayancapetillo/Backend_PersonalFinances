@@ -12,19 +12,27 @@ import { TransactionPF } from '@domain/entities/transactionPF.entity'
 
 // -DTO's imports
 import { createTransactionPFDTO } from '@application/dtos/TransactionPF/createTransactionPF.dto'
+import { importLineDTO, importTransactionsDTO } from '@application/dtos/TransactionPF/importTransactions.dto'
 import { transactionFiltersDTO } from '@application/dtos/TransactionPF/transactionList.dto'
 
 // -Prisma's imports
 import { Prisma, PrismaClient, transactionPF as prismaTransaction } from '@prisma/client'
 
 // -Constant's import
-import { INCOME_CATEGORY_TYPE } from '@shared/constants/finance/categoryType'
+import { INCOME_CATEGORY_TYPE, isIncomeCategoryType } from '@shared/constants/finance/categoryType'
 
 // -Mapper's import
 import { toDomainTransactionPF } from '@infrastructure/mappers/transactionPF/transactionPFMapper'
 
 // -Balance's import
 import { applyToBalances, changeOf, undo, WITH_CATEGORY_TYPE } from '@infrastructure/repositories/prisma/account/accountBalance'
+import { NOON_OFFSET } from '@shared/constants/finance/schedule'
+
+/** Rows of each insert: SQL Server takes 2100 values at most. */
+const BATCH_SIZE: number = 200
+
+/** Time a whole statement has to be stored. */
+const IMPORT_TIMEOUT: number = 20000
 
 /**
  * @class TransactionPFPrismaRepository
@@ -64,6 +72,48 @@ export class TransactionPFPrismaRepository implements ItransactionPFRepository {
 
       return toDomainTransactionPF(transaction)
     })
+  }
+
+  /**
+   * Stores the lines of a statement and moves the balance once, by the sum.
+   *
+   * @param {importTransactionsDTO} statement - Lines to store.
+   * @returns {Promise<number>} How many were stored.
+   */
+  public async createMany (statement: importTransactionsDTO): Promise<number> {
+    const { idAccount, idTransactionType, movesBalance, lines } = statement
+
+    return await this.prisma.$transaction(async (client: Prisma.TransactionClient): Promise<number> => {
+      const categories = await client.category.findMany({
+        where: { id: { in: lines.map((line: importLineDTO) => line.idCategory) } },
+        include: { categoryType: true }
+      })
+      const incomes: Set<number> = new Set(categories.filter((category) => isIncomeCategoryType(category.categoryType.name)).map((category) => category.id))
+
+      for (let start = 0; start < lines.length; start += BATCH_SIZE) {
+        await client.transactionPF.createMany({
+          data: lines.slice(start, start + BATCH_SIZE).map((line: importLineDTO) => ({
+            idAccount,
+            idTransactionType,
+            movesBalance,
+            idCategory: line.idCategory,
+            amount: line.amount,
+            description: line.description,
+            thirdParties: false,
+            transactionDate: new Date(Date.parse(`${line.day}T00:00:00.000Z`) + NOON_OFFSET)
+          }))
+        })
+      }
+
+      if (movesBalance) {
+        await applyToBalances(client, lines.map((line: importLineDTO) => ({
+          idAccount,
+          delta: new Prisma.Decimal(incomes.has(line.idCategory) ? line.amount : -line.amount)
+        })))
+      }
+
+      return lines.length
+    }, { timeout: IMPORT_TIMEOUT })
   }
 
   /**
@@ -157,7 +207,10 @@ export class TransactionPFPrismaRepository implements ItransactionPFRepository {
       },
       include: {
         category: { include: { categoryType: true } },
-        account: { include: { bank: true, accountType: true } }
+        account: { include: { bank: true, accountType: true } },
+        installmentPlan: { select: { months: true } },
+        // The photo itself is heavy: here it is enough to know there is one
+        receipt: { select: { idTransaction: true } }
       },
       orderBy: { transactionDate: filters.order },
       ...(filters.limit !== undefined ? { take: filters.limit } : {})

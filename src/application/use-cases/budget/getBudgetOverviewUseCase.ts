@@ -61,7 +61,7 @@ export class GetBudgetOverviewUseCase {
       this.budgetRepository.findByUserInRange(idUser, from, to),
       this.transactionRepository.sumExpensesByCategory(idUser, from, to),
       this.transactionRepository.sumExpensesByCategory(idUser, this.historyStart(from), from),
-      this.categoryRepository.getCategories()
+      this.categoryRepository.getCategories(idUser)
     ])
 
     const spentByCategory: Map<number, number> = this.toMap(spending)

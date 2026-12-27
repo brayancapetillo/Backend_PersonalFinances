@@ -58,6 +58,7 @@ export class GetTransactionsPFUseCase {
       createdAt: transaction.createdAt,
       idCategory: transaction.idCategory,
       categoryName: transaction.category?.name ?? '—',
+      isOwnCategory: transaction.category?.isOwn ?? false,
       idCategoryType: transaction.category?.idCategoryType ?? 0,
       categoryTypeName: categoryTypeName !== '' ? categoryTypeName : '—',
       isIncome: isIncomeCategoryType(transaction.category?.categoryType?.name),

@@ -13,6 +13,10 @@ export interface installmentPlanListItemDTO {
   accountName: string
   idCategory: number
   categoryName: string
+  /** True when the user created the category, so its name is not to be translated */
+  isOwnCategory: boolean
+  /** Its type, which is what gives it a colour on the screens */
+  idCategoryType: number
   description: string
   totalAmount: number
   months: number

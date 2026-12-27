@@ -85,8 +85,8 @@ describe('budget use cases', (): void => {
 
     expect(overview.budgets[0]).to.include({ categoryName: 'Food', amount: 1000, spent: 250.01 })
     expect(overview.unbudgeted).to.deep.equal([
-      { idCategory: 99, categoryName: '—', spent: 900, suggested: 900 },
-      { idCategory: clothing.id, categoryName: 'Clothing', spent: 400, suggested: 333.33 }
+      { idCategory: 99, categoryName: '—', isOwnCategory: false, idCategoryType: 0, spent: 900, suggested: 900 },
+      { idCategory: clothing.id, categoryName: 'Clothing', isOwnCategory: false, idCategoryType: clothing.idCategoryType, spent: 400, suggested: 333.33 }
     ])
     expect(transactions.sumExpensesByCategory.secondCall.args).to.deep.equal([OWNER, new Date(2026, 8, 1), from])
   })

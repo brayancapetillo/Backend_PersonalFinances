@@ -13,7 +13,7 @@ import { TransactionPF } from '@domain/entities/transactionPF.entity'
 
 // -Service's imports
 import { MovementAccess } from '@application/services/movement/movementAccess'
-import { ownedTransaction } from '@application/services/movement/transactionAccess'
+import { editableTransaction } from '@application/services/movement/transactionAccess'
 
 // -Repository's import
 import { TransactionPFPrismaRepository } from '@infrastructure/repositories/prisma/transactionPF/transactionPFPrismaRepository'
@@ -44,7 +44,7 @@ export class UpdateTransactionPFUseCase {
    * was changed meanwhile.
    */
   public async execute (transactionId: number, changes: createTransactionPFDTO, idUser: number): Promise<TransactionPF> {
-    await ownedTransaction(this.transactionRepository, transactionId, idUser)
+    await editableTransaction(this.transactionRepository, transactionId, idUser)
     await this.movementAccess.validate(changes, idUser)
 
     const updated: TransactionPF | null = await this.transactionRepository.update(transactionId, {

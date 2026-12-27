@@ -14,4 +14,7 @@ export interface Iconenv {
   SMTP_PASSWORD: string
   /** Who the emails come from. */
   MAIL_FROM: string
+  /** Empty while the notices are not set up */
+  VAPID_PUBLIC_KEY: string
+  VAPID_PRIVATE_KEY: string
 }

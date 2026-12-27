@@ -8,11 +8,13 @@
 import { Request, Response } from 'express'
 
 // -DTO's imports
+import { balanceProjectionDTO } from '@application/dtos/summary/balanceProjection.dto'
 import { dashboardSummaryDTO } from '@application/dtos/summary/dashboardSummary.dto'
 import { signInSummary } from '@application/dtos/auth/signIn.dto'
 
 // -Use Case's import
 import { GetSummaryUseCase } from '@application/use-cases/summary/getSummaryUseCase'
+import { ProjectBalanceUseCase } from '@application/use-cases/summary/projectBalanceUseCase'
 
 // -Utility imports for HTTP responses and error handling
 import { clientErrorStatusCodes } from '@shared/constants/http/clientErroStatusCode'
@@ -20,13 +22,17 @@ import { successStatusCodes } from '@shared/constants/http/successStatusCode'
 import { successResponseHttp } from '@shared/utils/successResponseHttp'
 import { errorResponseHttp } from '@shared/utils/errorResponseHttp'
 import { HttpError } from '@shared/utils/error/httpError'
+import { authenticatedUserId } from '@shared/utils/request/authenticatedUserId'
 
 /**
  * @class SummaryController
  * @description Handles the dashboard summary process.
  */
 export class SummaryController {
-  constructor (private readonly getSummaryUseCase: GetSummaryUseCase) {}
+  constructor (
+    private readonly getSummaryUseCase: GetSummaryUseCase,
+    private readonly projectBalanceUseCase: ProjectBalanceUseCase
+  ) {}
 
   /**
    * Returns the totals, the breakdown by category and the monthly flow for a
@@ -53,6 +59,22 @@ export class SummaryController {
       const summary: dashboardSummaryDTO = await this.getSummaryUseCase.execute(authenticatedUser.id, from, to)
 
       successResponseHttp<dashboardSummaryDTO>(res, { statusCode: successStatusCodes.OK, data: summary, message: 'return dashboard summary' })
+    } catch (error: any) {
+      void errorResponseHttp(res, error)
+    }
+  }
+
+  /**
+   * How much money there will be at the end of the month.
+   *
+   * @param {Request} req - The HTTP request.
+   * @param {Response} res - The HTTP response.
+   */
+  public async getProjection (req: Request, res: Response): Promise<void> {
+    try {
+      const projection: balanceProjectionDTO = await this.projectBalanceUseCase.execute(authenticatedUserId(req))
+
+      successResponseHttp<balanceProjectionDTO>(res, { statusCode: successStatusCodes.OK, data: projection, message: 'return balance projection' })
     } catch (error: any) {
       void errorResponseHttp(res, error)
     }

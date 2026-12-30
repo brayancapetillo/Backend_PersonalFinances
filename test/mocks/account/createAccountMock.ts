@@ -37,6 +37,7 @@ export const accountPrismaMock: prismaAccount = {
   creditLimit: null,
   cutOffDate: null,
   paymentDueDate: null,
+  isArchived: false,
   createdAt: accountMock.createdAt,
   updatedAt: accountMock.updatedAt
 }

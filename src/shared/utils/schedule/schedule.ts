@@ -91,6 +91,20 @@ export const nextRunAfter = (rule: scheduleRule, after: Date): Date => {
 }
 
 /**
+ * The next time a date that repeats every month arrives. A card is given its
+ * dates once, and every month they mean the following ones.
+ *
+ * @param {Date} date - The date it was given.
+ * @param {Date} day - Current day.
+ * @returns {Date} The same day of a later month, or its last day when the month is shorter.
+ */
+export const nextMonthly = (date: Date, day: Date): Date => {
+  if (date >= day) return date
+
+  return nextRunAfter({ frequency: 'monthly', dayOfMonth: date.getUTCDate(), startDate: date, advanceWeekend: false }, addDays(day, -1))
+}
+
+/**
  * The next days a job will run.
  *
  * @param {scheduleRule} rule - When the job repeats.

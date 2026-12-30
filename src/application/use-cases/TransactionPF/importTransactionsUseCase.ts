@@ -13,6 +13,9 @@ import { MovementAccess } from '@application/services/movement/movementAccess'
 // -Repository's import
 import { TransactionPFPrismaRepository } from '@infrastructure/repositories/prisma/transactionPF/transactionPFPrismaRepository'
 
+// -Utility's import
+import { tidyConcept } from '@shared/utils/text/conceptKey'
+
 /**
  * @class ImportTransactionsUseCase
  * @description Registers the lines of a bank statement the user confirmed.
@@ -35,6 +38,9 @@ export class ImportTransactionsUseCase {
     const categories: Set<number> = new Set(statement.lines.map((line: importLineDTO) => line.idCategory))
     for (const idCategory of categories) await this.movementAccess.validate({ ...statement, idCategory }, idUser)
 
-    return await this.transactionRepository.createMany(statement)
+    return await this.transactionRepository.createMany({
+      ...statement,
+      lines: statement.lines.map((line: importLineDTO) => ({ ...line, concept: tidyConcept(line.concept) }))
+    })
   }
 }

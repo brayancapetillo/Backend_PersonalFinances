@@ -17,6 +17,8 @@ export class Account {
     public cutOffDate?: Date,
     public paymentDueDate?: Date,
     public bank?: Bank,
-    public accountType?: AccountType
+    public accountType?: AccountType,
+    /** Put away by its user: its movements still count, but nothing new is registered in it */
+    public isArchived: boolean = false
   ) {}
 }

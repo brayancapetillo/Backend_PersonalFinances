@@ -1,3 +1,4 @@
+import { z } from 'zod'
 import { accountSchema } from './accountValidation'
 
 export const updateAccountSchema = accountSchema.pick({
@@ -5,5 +6,9 @@ export const updateAccountSchema = accountSchema.pick({
   idBank: true,
   idAccountType: true,
   balance: true,
-  accountNumber: true
-}).partial()
+  accountNumber: true,
+  creditUsed: true,
+  creditLimit: true,
+  cutOffDate: true,
+  paymentDueDate: true
+}).extend({ isArchived: z.boolean() }).partial()

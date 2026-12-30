@@ -50,7 +50,8 @@ export class ProjectBalanceUseCase {
    */
   public async execute (idUser: number, day: Date = today()): Promise<balanceProjectionDTO> {
     const until: Date = new Date(Date.UTC(day.getUTCFullYear(), day.getUTCMonth() + 1, 0))
-    const [accounts, jobs] = await Promise.all([this.userRepository.findAccountsByUserId(idUser), this.scheduledJobRepository.findByUser(idUser)])
+    const [everyAccount, jobs] = await Promise.all([this.userRepository.findAccountsByUserId(idUser), this.scheduledJobRepository.findByUser(idUser)])
+    const accounts: Account[] = everyAccount.filter((account: Account) => !account.isArchived)
     const cards: Set<number> = new Set(accounts.filter((account: Account) => isCreditAccountType(account.accountType?.name)).map((account: Account) => account.id))
 
     const runs: pendingRun[] = jobs

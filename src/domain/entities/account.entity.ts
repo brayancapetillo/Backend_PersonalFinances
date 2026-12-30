@@ -9,7 +9,8 @@ export class Account {
     public idBank: number,
     public idAccountType: number,
     public balance: number,
-    public accountNumber: string,
+    /** Null for cash, and for the vouchers whose card has none */
+    public accountNumber: string | null,
     public createdAt: Date,
     public updatedAt: Date,
     public creditUsed?: number,

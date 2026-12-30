@@ -5,18 +5,21 @@
  */
 
 // -DTO's imports
-import { createGoalDTO, updateGoalDTO } from '@application/dtos/goal/goal.dto'
+import { createGoalDTO, saveGoalMovementDTO, updateGoalDTO } from '@application/dtos/goal/goal.dto'
 import { signInSummary } from '@application/dtos/auth/signIn.dto'
 
 // -Use case's imports
 import { ContributeGoalUseCase } from '@application/use-cases/goal/contributeGoalUseCase'
 import { CreateGoalUseCase } from '@application/use-cases/goal/createGoalUseCase'
+import { DeleteGoalMovementUseCase } from '@application/use-cases/goal/deleteGoalMovementUseCase'
 import { DeleteGoalUseCase } from '@application/use-cases/goal/deleteGoalUseCase'
 import { GetGoalsUseCase } from '@application/use-cases/goal/getGoalsUseCase'
+import { UpdateGoalMovementUseCase } from '@application/use-cases/goal/updateGoalMovementUseCase'
 import { UpdateGoalUseCase } from '@application/use-cases/goal/updateGoalUseCase'
 
 // -Entity's import
 import { Goal } from '@domain/entities/goal.entity'
+import { GoalMovement } from '@domain/entities/goalMovement.entity'
 
 // -Constant's imports
 import { clientErrorStatusCodes } from '@shared/constants/http/clientErroStatusCode'
@@ -36,7 +39,9 @@ export class GoalController {
     private readonly createGoalUseCase: CreateGoalUseCase,
     private readonly updateGoalUseCase: UpdateGoalUseCase,
     private readonly deleteGoalUseCase: DeleteGoalUseCase,
-    private readonly contributeGoalUseCase: ContributeGoalUseCase
+    private readonly contributeGoalUseCase: ContributeGoalUseCase,
+    private readonly updateGoalMovementUseCase: UpdateGoalMovementUseCase,
+    private readonly deleteGoalMovementUseCase: DeleteGoalMovementUseCase
   ) {}
 
   /**
@@ -78,7 +83,8 @@ export class GoalController {
         name: String(req.body.name).trim(),
         targetAmount: Number(req.body.targetAmount),
         currentAmount: req.body.currentAmount !== undefined ? Number(req.body.currentAmount) : 0,
-        targetDate: new Date(String(req.body.targetDate))
+        targetDate: new Date(String(req.body.targetDate)),
+        idAccount: req.body.idAccount ?? null
       }
 
       const resCreateGoal: Goal = await this.createGoalUseCase.execute(createGoal)
@@ -108,7 +114,7 @@ export class GoalController {
       const updateGoal: updateGoalDTO = {}
       if (req.body.name !== undefined) updateGoal.name = String(req.body.name).trim()
       if (req.body.targetAmount !== undefined) updateGoal.targetAmount = Number(req.body.targetAmount)
-      if (req.body.currentAmount !== undefined) updateGoal.currentAmount = Number(req.body.currentAmount)
+      if (req.body.idAccount !== undefined) updateGoal.idAccount = req.body.idAccount
       if (req.body.targetDate !== undefined) updateGoal.targetDate = new Date(String(req.body.targetDate))
 
       const resUpdateGoal: Goal = await this.updateGoalUseCase.execute(goalId, idUser, updateGoal)
@@ -134,15 +140,54 @@ export class GoalController {
     try {
       const idUser: number = this.authenticatedUserId(req)
       const goalId: number = Number(req.params.id)
-      const amount: number = Number(req.body.amount)
 
-      const resContributeGoal: Goal = await this.contributeGoalUseCase.execute(goalId, idUser, amount)
+      const registered: GoalMovement = await this.contributeGoalUseCase.execute(goalId, idUser, this.movementFrom(req))
 
-      successResponseHttp<Goal>(res, {
+      successResponseHttp<GoalMovement>(res, {
         statusCode: successStatusCodes.OK,
-        data: resContributeGoal,
+        data: registered,
         message: 'contribution successfully registered'
       })
+    } catch (error: any) {
+      void errorResponseHttp(res, error)
+    }
+  }
+
+  /**
+   * Corrects a movement of a goal of the authenticated user.
+   *
+   * @param {Request} req - Carries both identifiers in the route and the movement in the body.
+   * @param {Response} res - The response.
+   * @returns {Promise<void>}
+   */
+  public async updateGoalMovement (req: Request, res: Response): Promise<void> {
+    try {
+      const updated: GoalMovement = await this.updateGoalMovementUseCase.execute(
+        Number(req.params.id),
+        Number(req.params.idMovement),
+        this.authenticatedUserId(req),
+        this.movementFrom(req)
+      )
+
+      successResponseHttp<GoalMovement>(res, { statusCode: successStatusCodes.OK, data: updated, message: 'goal movement successfully updated' })
+    } catch (error: any) {
+      void errorResponseHttp(res, error)
+    }
+  }
+
+  /**
+   * Removes a movement of a goal of the authenticated user.
+   *
+   * @param {Request} req - Carries both identifiers in the route.
+   * @param {Response} res - The response.
+   * @returns {Promise<void>}
+   */
+  public async deleteGoalMovement (req: Request, res: Response): Promise<void> {
+    try {
+      const idMovement: number = Number(req.params.idMovement)
+      await this.deleteGoalMovementUseCase.execute(Number(req.params.id), idMovement, this.authenticatedUserId(req))
+
+      successResponseHttp<number>(res, { statusCode: successStatusCodes.NO_CONTENT, data: idMovement, message: 'goal movement successfully deleted' })
     } catch (error: any) {
       void errorResponseHttp(res, error)
     }
@@ -169,6 +214,21 @@ export class GoalController {
       })
     } catch (error: any) {
       void errorResponseHttp(res, error)
+    }
+  }
+
+  /**
+   * The movement of a request. Without a date it happened now.
+   *
+   * @private
+   * @param {Request} req - The request.
+   * @returns {saveGoalMovementDTO}
+   */
+  private movementFrom ({ body }: Request): saveGoalMovementDTO {
+    return {
+      amount: Number(body.amount),
+      note: String(body.note ?? '').trim(),
+      movementDate: body.movementDate !== undefined ? new Date(String(body.movementDate)) : new Date()
     }
   }
 

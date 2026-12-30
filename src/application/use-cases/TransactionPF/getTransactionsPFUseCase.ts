@@ -52,6 +52,7 @@ export class GetTransactionsPFUseCase {
       id: transaction.id,
       amount: transaction.amount,
       transactionDate: transaction.transactionDate,
+      concept: transaction.concept,
       description: transaction.description,
       idTransactionType: transaction.idTransactionType,
       thirdParties: transaction.thirdParties,

@@ -10,6 +10,12 @@ const MS_PER_DAY: number = 86400000
 /** Amount of anything that moves money. */
 export const movementAmount = z.number().min(MIN_AMOUNT, 'amount must be a positive decimal').max(MAX_AMOUNT, `amount cannot exceed ${MAX_AMOUNT}`)
 
+/** Name of a concept. */
+export const conceptName = z.string().trim().max(100, 'concept cannot exceed 100 characters')
+
+/** What a movement was spent on. It can be missing, as in the changes a device kept before there were concepts. */
+export const concept = conceptName.optional()
+
 /**
  * Moment of something that already moved money. The balance changes right away,
  * so what has not happened yet is a scheduled job. A day of margin covers the

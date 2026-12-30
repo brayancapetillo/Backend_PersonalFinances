@@ -5,7 +5,7 @@
  */
 
 // -Prisma's import
-import { PrismaClient } from '@prisma/client'
+import { PrismaClient, pushSubscription as prismaPushSubscription } from '@prisma/client'
 
 // -Entity's import
 import { PushSubscription } from '@domain/entities/pushSubscription.entity'
@@ -15,6 +15,13 @@ import { IPushRepository } from '@domain/interfaces/pushRepository'
 
 /** Prisma's code for a value that is already taken. */
 const UNIQUE_VIOLATION: string = 'P2002'
+
+/**
+ * @param {prismaPushSubscription} row - Browser as it is stored.
+ * @returns {PushSubscription}
+ */
+const toSubscription = (row: prismaPushSubscription): PushSubscription =>
+  new PushSubscription(row.idUser, row.endpoint, row.p256dh, row.auth, row.language, row.currency)
 
 /**
  * @class PushPrismaRepository
@@ -59,9 +66,15 @@ export class PushPrismaRepository implements IPushRepository {
    * @returns {Promise<PushSubscription[]>}
    */
   public async findAll (): Promise<PushSubscription[]> {
-    const rows = await this.prisma.pushSubscription.findMany({ orderBy: { idUser: 'asc' } })
+    return (await this.prisma.pushSubscription.findMany({ orderBy: { idUser: 'asc' } })).map(toSubscription)
+  }
 
-    return rows.map((row) => new PushSubscription(row.idUser, row.endpoint, row.p256dh, row.auth, row.language, row.currency))
+  /**
+   * @param {number} idUser - Who they belong to.
+   * @returns {Promise<PushSubscription[]>}
+   */
+  public async findByUser (idUser: number): Promise<PushSubscription[]> {
+    return (await this.prisma.pushSubscription.findMany({ where: { idUser } })).map(toSubscription)
   }
 
   /**

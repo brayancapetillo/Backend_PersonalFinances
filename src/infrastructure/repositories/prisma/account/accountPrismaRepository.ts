@@ -3,7 +3,9 @@ import { Account } from '@domain/entities/account.entity'
 import { AccountType } from '@domain/entities/accountType.entity'
 import { Bank } from '@domain/entities/bank.entity'
 import { IAccountRepository } from '@domain/interfaces/accountRepository'
-import { accountType, bank, account as prismaAccount, PrismaClient } from '@prisma/client'
+import { toDomainGoal } from '@infrastructure/mappers/goal/goalMapper'
+import { keepBalance } from '@infrastructure/repositories/prisma/goal/goalPrismaRepository'
+import { accountType, bank, account as prismaAccount, Prisma, PrismaClient } from '@prisma/client'
 import { taccountType } from '@shared/types/accountType.type'
 import { tBank } from '@shared/types/bank.type'
 
@@ -18,7 +20,7 @@ export class AccountPrismaRepository implements IAccountRepository {
   }
 
   public async findByAccountNumber (accountNumber: string): Promise<Account | null> {
-    const account: prismaAccount | null = await this.prisma.account.findUnique({ where: { accountNumber }, include: { bank: true, accountType: true } })
+    const account: prismaAccount | null = await this.prisma.account.findFirst({ where: { accountNumber }, include: { bank: true, accountType: true } })
     return account !== null ? this.toDomain(account) : null
   }
 
@@ -55,8 +57,19 @@ export class AccountPrismaRepository implements IAccountRepository {
     return this.toDomain(updateAccount)
   }
 
+  /**
+   * Removes an account. The goals that followed it keep what it had.
+   *
+   * @param {number} id - The account.
+   * @returns {Promise<void>}
+   */
   public async delete (id: number): Promise<void> {
-    await this.prisma.account.delete({ where: { id } })
+    await this.prisma.$transaction(async (client: Prisma.TransactionClient): Promise<void> => {
+      const goals = await client.goal.findMany({ where: { idAccount: id }, include: { account: true, movements: true } })
+      for (const goal of goals.map((row) => toDomainGoal(row))) await keepBalance(client, goal, goal.targetAmount)
+
+      await client.account.delete({ where: { id } })
+    })
   }
 
   /**

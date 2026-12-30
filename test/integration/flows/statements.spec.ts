@@ -68,6 +68,13 @@ describe('Bank statements and receipts 🧾', (): void => {
     expect(data.map(({ idCategory }: any) => idCategory)).to.deep.equal([food, salary, null, null])
   })
 
+  it('should remember the concept given to the same text of the bank', async (): Promise<void> => {
+    await bring([{ day: day(20), amount: 80, description: 'REST TAQ 0231', concept: ' Tacos ', idCategory: food }])
+
+    const { data } = await preview([{ day: day(2), amount: -95, description: 'REST TAQ 0588' }, { day: day(2), amount: -10, description: 'OTRA COSA' }])
+    expect(data.map(({ concept }: any) => concept)).to.deep.equal(['Tacos', ''])
+  })
+
   it('should register the lines and move the balance only when it is asked to', async (): Promise<void> => {
     const lines = [{ day: day(2), amount: 100.1, description: 'Uno', idCategory: food }, { day: day(1), amount: 500, description: 'Dos', idCategory: salary }]
 

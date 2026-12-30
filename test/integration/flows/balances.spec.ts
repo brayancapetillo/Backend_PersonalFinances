@@ -106,6 +106,16 @@ describe('Balances 💰', (): void => {
     expect(await amountOf(debit)).to.equal(899.9)
   })
 
+  it('should correct the line and the dates of a card, and keep its type', async (): Promise<void> => {
+    const changes = { creditUsed: 800, creditLimit: 45000, cutOffDate: '2027-01-10T06:00:00.000Z', paymentDueDate: '2027-01-28T06:00:00.000Z' }
+    const { status, data } = await client.send('put', `/account/${card}`, changes)
+
+    expect(status).to.equal(200)
+    expect(data).to.include({ ...changes, name: 'Credit' })
+    expect((await client.send('put', `/account/${card}`, { idAccountType: await idOf('accountType', 'Debit') })).status).to.equal(422)
+    expect(await amountOf(card)).to.equal(800)
+  })
+
   it('should register each payday once, although the server was off or runs it twice', async (): Promise<void> => {
     const { data, status } = await client.send('post', '/scheduledJob', {
       idAccount: debit,

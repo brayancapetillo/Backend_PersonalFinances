@@ -11,8 +11,10 @@
 import { TransactionPF } from '@domain/entities/transactionPF.entity'
 
 // -DTO's imports
+import { conceptUseDTO } from '@application/dtos/TransactionPF/conceptUse.dto'
 import { createTransactionPFDTO } from '@application/dtos/TransactionPF/createTransactionPF.dto'
 import { importTransactionsDTO } from '@application/dtos/TransactionPF/importTransactions.dto'
+import { renameConceptDTO } from '@application/dtos/TransactionPF/renameConcept.dto'
 import { transactionFiltersDTO } from '@application/dtos/TransactionPF/transactionList.dto'
 
 /**
@@ -50,4 +52,8 @@ export interface ItransactionPFRepository {
    * a salary against one would make the figure meaningless.
    */
   sumExpensesByCategory: (idUser: number, from: Date, to: Date) => Promise<categorySpend[]>
+  /** How many times the user used each concept, one row for each way of writing it. */
+  getConcepts: (idUser: number) => Promise<conceptUseDTO[]>
+  /** Gives one name to several concepts of a category, and says how many transactions have it now. */
+  renameConcept: (idUser: number, change: renameConceptDTO) => Promise<number>
 }

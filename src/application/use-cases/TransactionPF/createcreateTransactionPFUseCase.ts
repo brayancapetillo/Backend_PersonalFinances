@@ -17,6 +17,9 @@ import { MovementAccess } from '@application/services/movement/movementAccess'
 // -Repository import
 import { TransactionPFPrismaRepository } from '@infrastructure/repositories/prisma/transactionPF/transactionPFPrismaRepository'
 
+// -Utility's import
+import { tidyConcept } from '@shared/utils/text/conceptKey'
+
 /**
  * CreateTransactionPFUseCase class
  *
@@ -55,7 +58,13 @@ export class CreateTransactionPFUseCase {
       createTransactionPF.idTransactionType,
       createTransactionPF.thirdParties,
       createTransactionPF.description,
-      new Date()
+      new Date(),
+      undefined,
+      undefined,
+      true,
+      null,
+      false,
+      tidyConcept(createTransactionPF.concept)
     )
 
     return await this.TransactionPFRepository.create(transactionPF)

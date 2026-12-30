@@ -1,5 +1,5 @@
 import { MAX_AMOUNT, MIN_AMOUNT } from '@shared/constants/finance/amount'
-import { movementAmount } from '@presentation/middlewares/validators/schemas/shared/movementFields'
+import { concept, movementAmount } from '@presentation/middlewares/validators/schemas/shared/movementFields'
 import { toDayString, today } from '@shared/utils/schedule/schedule'
 import { z } from 'zod'
 
@@ -34,6 +34,7 @@ export const importTransactionsSchema = z.object({
   lines: z.array(z.object({
     day,
     description,
+    concept,
     amount: movementAmount,
     idCategory: z.number().int().positive('idCategory must be a positive integer')
   })).min(1, 'lines cannot be empty').max(MAX_LINES, `lines cannot exceed ${MAX_LINES}`)

@@ -13,6 +13,9 @@ import { PushSubscription } from '@domain/entities/pushSubscription.entity'
 // -Repository's import
 import { PushPrismaRepository } from '@infrastructure/repositories/prisma/push/pushPrismaRepository'
 
+// -Use case's import
+import { SendTestNoticeUseCase } from '@application/use-cases/push/sendTestNoticeUseCase'
+
 // -Service's import
 import { PushService } from '@infrastructure/services/push/push.service'
 
@@ -30,7 +33,8 @@ import { successResponseHttp } from '@shared/utils/successResponseHttp'
 export class PushController {
   constructor (
     private readonly pushRepository: PushPrismaRepository,
-    private readonly pushService: PushService
+    private readonly pushService: PushService,
+    private readonly sendTestNotice: SendTestNoticeUseCase
   ) {}
 
   /**
@@ -75,6 +79,23 @@ export class PushController {
       await this.pushRepository.remove(authenticatedUserId(req), req.body.endpoint)
 
       successResponseHttp<null>(res, { statusCode: successStatusCodes.OK, data: null, message: 'subscription successfully deleted' })
+    } catch (error: any) {
+      void errorResponseHttp(res, error)
+    }
+  }
+
+  /**
+   * Sends a notice to the browsers of the caller.
+   *
+   * @param {Request} req - Request of a signed in user.
+   * @param {Response} res - How many browsers it was sent to.
+   * @returns {Promise<void>}
+   */
+  public async test (req: Request, res: Response): Promise<void> {
+    try {
+      const sent: number = await this.sendTestNotice.execute(authenticatedUserId(req))
+
+      successResponseHttp<number>(res, { statusCode: successStatusCodes.OK, data: sent, message: 'test notice sent' })
     } catch (error: any) {
       void errorResponseHttp(res, error)
     }

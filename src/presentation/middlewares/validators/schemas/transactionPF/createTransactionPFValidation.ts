@@ -7,5 +7,6 @@ export const createTransactionPFSchema = transactionPFSchema.pick({
   transactionDate: true,
   idTransactionType: true,
   thirdParties: true,
+  concept: true,
   description: true
 })

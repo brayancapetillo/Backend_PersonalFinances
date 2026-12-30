@@ -13,6 +13,8 @@ export interface IPushRepository {
   /** Forgets a browser that no longer exists. */
   forget: (endpoint: string) => Promise<void>
   findAll: () => Promise<PushSubscription[]>
+  /** Browsers of a user. */
+  findByUser: (idUser: number) => Promise<PushSubscription[]>
   /** Takes a notice to send it; false when it was already sent. */
   claim: (idUser: number, key: string) => Promise<boolean>
   /** Gives back a notice that could not be sent, so it is tried again. */

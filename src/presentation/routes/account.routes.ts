@@ -5,6 +5,7 @@ import { GetAccountUseCase } from '@application/use-cases/account/getAccountUseC
 import { UpdateAccountUseCase } from '@application/use-cases/account/updateAccountUseCase'
 import prisma from '@infrastructure/database/prisma/prismaClient'
 import { AccountPrismaRepository } from '@infrastructure/repositories/prisma/account/accountPrismaRepository'
+import { AccountTypePrismaRepository } from '@infrastructure/repositories/prisma/accountType/accountTypePrismaRepository'
 import { UserPFPrismaRepository } from '@infrastructure/repositories/prisma/userPF/userPFPrismaRepository'
 import { AccountController } from '@presentation/controllers/account.controller'
 import { dataUserBody } from '@presentation/middlewares/custom/DataUserBody'
@@ -22,14 +23,14 @@ const router = Router()
 const accountPrismaRepository = new AccountPrismaRepository(prisma)
 const userPFPrismaRepository = new UserPFPrismaRepository(prisma)
 
-const createAccountUseCase = new CreateAccountUseCase(accountPrismaRepository, userPFPrismaRepository)
+const createAccountUseCase = new CreateAccountUseCase(accountPrismaRepository, userPFPrismaRepository, new AccountTypePrismaRepository(prisma))
 const getAccountUseCase = new GetAccountUseCase(accountPrismaRepository)
 const updateAccountUseCase = new UpdateAccountUseCase(accountPrismaRepository)
 const deleteAccountUseCase = new DeleteAccountUseCase(accountPrismaRepository)
 
 const accountController = new AccountController(createAccountUseCase, getAccountUseCase, updateAccountUseCase, deleteAccountUseCase)
 
-router.post('/', [verifyAuth, dataUserBody], validateSchema(createAccountSchema), accountController.createAccount.bind(accountController))
+router.post('/', verifyAuth, dataUserBody, validateSchema(createAccountSchema), accountController.createAccount.bind(accountController))
 
 router.get('/:id', verifyAuth, validateParamsSchema(accountIdSchema), accountController.getAccount.bind(accountController))
 

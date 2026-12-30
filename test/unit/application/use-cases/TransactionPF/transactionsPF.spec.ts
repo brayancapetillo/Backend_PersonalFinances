@@ -37,7 +37,8 @@ const values: createTransactionPFDTO = {
   transactionDate: new Date('2026-12-20T18:00:00.000Z'),
   idTransactionType: 1,
   thirdParties: false,
-  description: 'Rent'
+  concept: 'Rent',
+  description: ''
 }
 
 const stored: TransactionPF = new TransactionPF(5, 1, accountMock.id, 100, values.transactionDate, 1, false, 'Rent', new Date(), undefined, accountMock)

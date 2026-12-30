@@ -9,7 +9,7 @@ import { ScheduledJobPrismaRepository } from '@infrastructure/repositories/prism
 import prisma from '@infrastructure/database/prisma/prismaClient'
 
 // -Support's imports
-import { Client, resetLimits, signedIn } from 'test/support/client'
+import { answer, Client, resetLimits, signedIn } from 'test/support/client'
 import { amountOf, createAccount, idOf } from 'test/support/finances'
 
 describe('Balances 💰', (): void => {
@@ -99,11 +99,31 @@ describe('Balances 💰', (): void => {
     expect((await client.send('put', `/account/${debit}`, { balance: -1 })).status).to.equal(400)
   })
 
+  it('should open the cash and the vouchers without a number', async (): Promise<void> => {
+    const open = async (type: 'cash' | 'voucher' | 'Debit', bank: string, accountNumber?: string): Promise<answer> => await client.send('post', '/account', {
+      name: type, balance: 100, idBank: await idOf('bank', bank), idAccountType: await idOf('accountType', type), accountNumber
+    })
+
+    const opened: answer[] = [await open('cash', 'Efectivo', '8888888888888883'), await open('cash', 'Efectivo'), await open('voucher', 'Edenred'), await open('voucher', 'Sí Vale', '8888888888888884')]
+    expect(opened.map(({ status, data }) => [status, data.accountNumber])).to.deep.equal([[201, null], [201, null], [201, null], [201, '8888888888888884']])
+    expect((await open('Debit', 'Banorte')).status).to.equal(400)
+  })
+
   it('should not write back an old balance when the account is renamed', async (): Promise<void> => {
     await client.send('post', '/transaction', expense)
     expect((await client.send('put', `/account/${debit}`, { name: 'Nómina' })).data.name).to.equal('Nómina')
 
     expect(await amountOf(debit)).to.equal(899.9)
+  })
+
+  it('should correct the line and the dates of a card, and keep its type', async (): Promise<void> => {
+    const changes = { creditUsed: 800, creditLimit: 45000, cutOffDate: '2027-01-10T06:00:00.000Z', paymentDueDate: '2027-01-28T06:00:00.000Z' }
+    const { status, data } = await client.send('put', `/account/${card}`, changes)
+
+    expect(status).to.equal(200)
+    expect(data).to.include({ ...changes, name: 'Credit' })
+    expect((await client.send('put', `/account/${card}`, { idAccountType: await idOf('accountType', 'Debit') })).status).to.equal(422)
+    expect(await amountOf(card)).to.equal(800)
   })
 
   it('should register each payday once, although the server was off or runs it twice', async (): Promise<void> => {

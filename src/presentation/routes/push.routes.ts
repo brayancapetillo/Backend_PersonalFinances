@@ -12,6 +12,9 @@ import prisma from '@infrastructure/database/prisma/prismaClient'
 // -Repository's import
 import { PushPrismaRepository } from '@infrastructure/repositories/prisma/push/pushPrismaRepository'
 
+// -Use case's import
+import { SendTestNoticeUseCase } from '@application/use-cases/push/sendTestNoticeUseCase'
+
 // -Service's import
 import { PushService } from '@infrastructure/services/push/push.service'
 
@@ -25,7 +28,9 @@ import { validateSchema } from '@presentation/middlewares/validators/validationM
 
 const router = Router()
 
-const pushController = new PushController(new PushPrismaRepository(prisma), new PushService())
+const pushRepository = new PushPrismaRepository(prisma)
+const pushService = new PushService()
+const pushController = new PushController(pushRepository, pushService, new SendTestNoticeUseCase(pushRepository, pushService))
 
 /**
  * @route GET /key
@@ -47,5 +52,12 @@ router.post('/subscription', verifyAuth, validateSchema(pushSubscriptionSchema),
  * @access Private - Requires authentication.
  */
 router.post('/unsubscription', verifyAuth, validateSchema(removeSubscriptionSchema), pushController.unsubscribe.bind(pushController))
+
+/**
+ * Sends a notice to the browsers of the user, to see that they arrive.
+ *
+ * @name POST /_api/v/push/test
+ */
+router.post('/test', verifyAuth, pushController.test.bind(pushController))
 
 export { router }

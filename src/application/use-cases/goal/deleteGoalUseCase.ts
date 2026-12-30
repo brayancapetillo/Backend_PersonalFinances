@@ -6,15 +6,11 @@
  * @module UseCases/Goal
  */
 
-// -Entity's import
-import { Goal } from '@domain/entities/goal.entity'
+// -Service's import
+import { GoalAccess } from '@application/services/goal/goalAccess'
 
 // -Repository's import
 import { GoalPrismaRepository } from '@infrastructure/repositories/prisma/goal/goalPrismaRepository'
-
-// -Utility's import for HTTP responses and error handling
-import { clientErrorStatusCodes } from '@shared/constants/http/clientErroStatusCode'
-import { HttpError } from '@shared/utils/error/httpError'
 
 /**
  * @class DeleteGoalUseCase
@@ -26,7 +22,8 @@ export class DeleteGoalUseCase {
      * @constructor
      * @param {GoalPrismaRepository} goalRepository - The repository for goal data.
      */
-    private readonly goalRepository: GoalPrismaRepository
+    private readonly goalRepository: GoalPrismaRepository,
+    private readonly goalAccess: GoalAccess
   ) {}
 
   /**
@@ -39,9 +36,7 @@ export class DeleteGoalUseCase {
    * @throws {HttpError} When the goal does not exist or belongs to somebody else.
    */
   public async execute (goalId: number, idUser: number): Promise<void> {
-    const goal: Goal | null = await this.goalRepository.findById(goalId)
-    if (goal === null) throw new HttpError(clientErrorStatusCodes.NOT_FOUND, 'goal not found')
-    if (goal.idUser !== idUser) throw new HttpError(clientErrorStatusCodes.FORBIDDEN, 'goal does not belong to the user')
+    await this.goalAccess.ownedGoal(goalId, idUser)
 
     await this.goalRepository.delete(goalId)
   }

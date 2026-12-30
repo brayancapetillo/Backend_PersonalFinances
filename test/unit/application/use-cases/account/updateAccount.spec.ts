@@ -96,7 +96,7 @@ describe('updateAccount use case', (): void => {
     expect(result).to.be.instanceOf(Account)
     expect(result).to.deep.equal(updateAccountInstance)
     expect(accountPrismaRepositoryStub.findById.calledOnceWith(accountInstance.id)).to.be.true
-    expect(accountPrismaRepositoryStub.findByAccountNumber.calledOnceWith(updateAccountDTO.accountNumber)).to.be.true
+    expect(accountPrismaRepositoryStub.findByAccountNumber.calledOnceWith(String(updateAccountDTO.accountNumber))).to.be.true
   })
 
   /**
@@ -140,7 +140,7 @@ describe('updateAccount use case', (): void => {
 
     try {
       await updateAccountUseCase.execute(accountInstance.id, accountInstance.idUser, updateAccountDTO)
-      expect(accountPrismaRepositoryStub.findByAccountNumber.calledOnceWith(updateAccountDTO.accountNumber)).to.be.true
+      expect(accountPrismaRepositoryStub.findByAccountNumber.calledOnceWith(String(updateAccountDTO.accountNumber))).to.be.true
       expect.fail('Expected error not thrown')
     } catch (error: any) {
       expect(error).to.be.instanceOf(HttpError)
@@ -164,5 +164,35 @@ describe('updateAccount use case', (): void => {
     await updateAccountUseCase.execute(accountInstance.id, accountInstance.idUser, { name: 'Ahorro' })
 
     expect(accountPrismaRepositoryStub.update.firstCall.args[1]).to.include({ name: 'Ahorro', balance: undefined })
+  })
+
+  it('should write the line and the dates of a card', async (): Promise<void> => {
+    accountPrismaRepositoryStub.findById.resolves(accountInstance)
+    const card: updateAccountDTO = { creditUsed: 1500, creditLimit: 20000, cutOffDate: new Date(2027, 0, 10), paymentDueDate: new Date(2027, 0, 28) }
+
+    await updateAccountUseCase.execute(accountInstance.id, accountInstance.idUser, card)
+
+    expect(accountPrismaRepositoryStub.update.firstCall.args[1]).to.include(card)
+  })
+
+  it('should archive an account only when nothing else will arrive in it', async (): Promise<void> => {
+    accountPrismaRepositoryStub.findById.resolves(accountInstance)
+    accountPrismaRepositoryStub.hasUpcoming.resolves(true)
+
+    const error: HttpError = await updateAccountUseCase.execute(accountInstance.id, accountInstance.idUser, { isArchived: true }).then(() => expect.fail('Expected error not thrown'), (reason: HttpError) => reason)
+    expect(error.status).to.equal(clientErrorStatusCodes.CONFLICT)
+
+    accountPrismaRepositoryStub.hasUpcoming.resolves(false)
+    await updateAccountUseCase.execute(accountInstance.id, accountInstance.idUser, { isArchived: true })
+    expect(accountPrismaRepositoryStub.update.firstCall.args[1]).to.include({ isArchived: true })
+  })
+
+  it('should refuse to change the type, and touch nothing', async (): Promise<void> => {
+    accountPrismaRepositoryStub.findById.resolves(accountInstance)
+
+    const error: HttpError = await updateAccountUseCase.execute(accountInstance.id, accountInstance.idUser, { idAccountType: accountInstance.idAccountType + 1 }).then(() => expect.fail('Expected error not thrown'), (reason: HttpError) => reason)
+
+    expect(error.status).to.equal(clientErrorStatusCodes.UNPROCESSABLE_ENTITY)
+    expect(accountPrismaRepositoryStub.update.called).to.be.false
   })
 })

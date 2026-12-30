@@ -3,7 +3,9 @@ import { Account } from '@domain/entities/account.entity'
 import { AccountType } from '@domain/entities/accountType.entity'
 import { Bank } from '@domain/entities/bank.entity'
 import { IAccountRepository } from '@domain/interfaces/accountRepository'
-import { accountType, bank, account as prismaAccount, PrismaClient } from '@prisma/client'
+import { toDomainGoal } from '@infrastructure/mappers/goal/goalMapper'
+import { keepBalance } from '@infrastructure/repositories/prisma/goal/goalPrismaRepository'
+import { accountType, bank, account as prismaAccount, Prisma, PrismaClient } from '@prisma/client'
 import { taccountType } from '@shared/types/accountType.type'
 import { tBank } from '@shared/types/bank.type'
 
@@ -18,7 +20,7 @@ export class AccountPrismaRepository implements IAccountRepository {
   }
 
   public async findByAccountNumber (accountNumber: string): Promise<Account | null> {
-    const account: prismaAccount | null = await this.prisma.account.findUnique({ where: { accountNumber }, include: { bank: true, accountType: true } })
+    const account: prismaAccount | null = await this.prisma.account.findFirst({ where: { accountNumber }, include: { bank: true, accountType: true } })
     return account !== null ? this.toDomain(account) : null
   }
 
@@ -55,8 +57,50 @@ export class AccountPrismaRepository implements IAccountRepository {
     return this.toDomain(updateAccount)
   }
 
+  /**
+   * Removes an account. The goals that followed it keep what it had.
+   *
+   * @param {number} id - The account.
+   * @returns {Promise<void>}
+   */
   public async delete (id: number): Promise<void> {
-    await this.prisma.account.delete({ where: { id } })
+    await this.prisma.$transaction(async (client: Prisma.TransactionClient): Promise<void> => {
+      const goals = await client.goal.findMany({ where: { idAccount: id }, include: { account: true, movements: true } })
+      for (const goal of goals.map((row) => toDomainGoal(row))) await keepBalance(client, goal, goal.targetAmount)
+
+      await client.account.delete({ where: { id } })
+    })
+  }
+
+  /**
+   * Whether something points at the account that would be lost with it.
+   *
+   * @param {number} id - The account.
+   * @returns {Promise<boolean>}
+   */
+  public async hasMovements (id: number): Promise<boolean> {
+    const [transaction, transfer, plan] = await Promise.all([
+      this.prisma.transactionPF.findFirst({ where: { idAccount: id }, select: { id: true } }),
+      this.prisma.transfer.findFirst({ where: { OR: [{ idFromAccount: id }, { idToAccount: id }] }, select: { id: true } }),
+      this.prisma.installmentPlan.findFirst({ where: { idAccount: id }, select: { id: true } })
+    ])
+
+    return transaction !== null || transfer !== null || plan !== null
+  }
+
+  /**
+   * Whether the server still has something to register in the account by itself.
+   *
+   * @param {number} id - The account.
+   * @returns {Promise<boolean>}
+   */
+  public async hasUpcoming (id: number): Promise<boolean> {
+    const [job, plan] = await Promise.all([
+      this.prisma.scheduledJob.findFirst({ where: { idAccount: id, isActive: true }, select: { id: true } }),
+      this.prisma.installmentPlan.findFirst({ where: { idAccount: id, nextChargeDate: { not: null } }, select: { id: true } })
+    ])
+
+    return job !== null || plan !== null
   }
 
   private toDomain (prismaAccount: (prismaAccount & { bank?: bank } & { accountType?: accountType })): Account {
@@ -75,7 +119,8 @@ export class AccountPrismaRepository implements IAccountRepository {
       prismaAccount.cutOffDate !== null ? prismaAccount.cutOffDate : undefined,
       prismaAccount.paymentDueDate !== null ? prismaAccount.paymentDueDate : undefined,
       prismaAccount.bank !== undefined ? new Bank(prismaAccount.bank.id, prismaAccount.bank.name as tBank) : undefined,
-      prismaAccount.accountType !== undefined ? new AccountType(prismaAccount.accountType.id, prismaAccount.accountType.name as taccountType) : undefined
+      prismaAccount.accountType !== undefined ? new AccountType(prismaAccount.accountType.id, prismaAccount.accountType.name as taccountType) : undefined,
+      prismaAccount.isArchived
     )
   }
 }

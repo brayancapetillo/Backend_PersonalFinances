@@ -33,6 +33,7 @@ export function toDomainAccount (prismaAccount: (prismaAccount & { bank?: prisma
     prismaAccount.cutOffDate !== null ? prismaAccount.cutOffDate : undefined,
     prismaAccount.paymentDueDate !== null ? prismaAccount.paymentDueDate : undefined,
     prismaAccount.bank !== undefined ? new Bank(prismaAccount.bank.id, prismaAccount.bank.name as tBank) : undefined,
-    prismaAccount.accountType !== undefined ? new AccountType(prismaAccount.accountType.id, prismaAccount.accountType.name as taccountType) : undefined
+    prismaAccount.accountType !== undefined ? new AccountType(prismaAccount.accountType.id, prismaAccount.accountType.name as taccountType) : undefined,
+    prismaAccount.isArchived
   )
 }

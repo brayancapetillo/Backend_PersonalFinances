@@ -10,20 +10,28 @@ import { createAccountDTO } from '@application/dtos/account/createAccount.dto'
 // -Use Case and domain entity imports
 import { CreateAccountUseCase } from '@application/use-cases/account/createAccountUseCase'
 import { Account } from '@domain/entities/account.entity'
+import { AccountType } from '@domain/entities/accountType.entity'
 import { UserPF } from '@domain/entities/userPF.entity'
 
 // -Repositories imports
 import { AccountPrismaRepository } from '@infrastructure/repositories/prisma/account/accountPrismaRepository'
+import { AccountTypePrismaRepository } from '@infrastructure/repositories/prisma/accountType/accountTypePrismaRepository'
 import { UserPFPrismaRepository } from '@infrastructure/repositories/prisma/userPF/userPFPrismaRepository'
 
 // -Utility imports for HTTP responses and error handling
 import { clientErrorStatusCodes } from '@shared/constants/http/clientErroStatusCode'
 import { HttpError } from '@shared/utils/error/httpError'
 
+// -Type's import
+import { taccountType } from '@shared/types/accountType.type'
+
 // -Mocks imports
 import { createAccountMock } from 'test/mocks/account/createAccountMock'
 import { accountMock } from 'test/mocks/account/accountMock'
 import { userPFMock } from 'test/mocks/userPF/userPFMock'
+
+// -Support's import
+import { resultOf } from 'test/support/resultOf'
 
 describe(chalk.hex('#c6a363').bold('Accounts use-cases tests 💼'), () => {
   /**
@@ -35,6 +43,7 @@ describe(chalk.hex('#c6a363').bold('Accounts use-cases tests 💼'), () => {
     let createAccountUseCase: CreateAccountUseCase
     let accountPrismaRepositoryStub: sinon.SinonStubbedInstance<AccountPrismaRepository>
     let userPFPrismaRepositoryStub: sinon.SinonStubbedInstance<UserPFPrismaRepository>
+    let accountTypePrismaRepositoryStub: sinon.SinonStubbedInstance<AccountTypePrismaRepository>
 
     /**
      * Mock DTO for create account.
@@ -67,8 +76,12 @@ describe(chalk.hex('#c6a363').bold('Accounts use-cases tests 💼'), () => {
       // Create a stub for the UserPFPrismaRepository
       userPFPrismaRepositoryStub = sinon.createStubInstance(UserPFPrismaRepository)
 
+      // The type of the account decides whether it has a number
+      accountTypePrismaRepositoryStub = sinon.createStubInstance(AccountTypePrismaRepository)
+      accountTypePrismaRepositoryStub.getAccountsType.resolves(['Debit', 'cash', 'voucher'].map((name, index) => new AccountType(createAccountDTO.idAccountType + index, name as taccountType)))
+
       // Instantiate the createAccountUseCase use case with the stubbed repository, stubbed accountPrismaRepositoryStub
-      createAccountUseCase = new CreateAccountUseCase(accountPrismaRepositoryStub, userPFPrismaRepositoryStub)
+      createAccountUseCase = new CreateAccountUseCase(accountPrismaRepositoryStub, userPFPrismaRepositoryStub, accountTypePrismaRepositoryStub)
     })
 
     /**
@@ -104,6 +117,22 @@ describe(chalk.hex('#c6a363').bold('Accounts use-cases tests 💼'), () => {
       expect(userPFPrismaRepositoryStub.findById.calledOnce).to.be.true
       expect(accountPrismaRepositoryStub.findByAccountNumber.calledOnce).to.be.true
       expect(accountPrismaRepositoryStub.create.calledOnce).to.be.true
+    })
+
+    it('should ask for a number only when the account has one', async (): Promise<void> => {
+      userPFPrismaRepositoryStub.findById.resolves(userInstance)
+      accountPrismaRepositoryStub.findByAccountNumber.resolves(null)
+      accountPrismaRepositoryStub.create.resolves(accountInstance)
+      const create = async (offset: number, accountNumber: string | null): Promise<string> =>
+        await resultOf(createAccountUseCase.execute({ ...createAccountDTO, idAccountType: createAccountDTO.idAccountType + offset, accountNumber }))
+
+      expect(await create(0, null)).to.equal('400 accountNumber is required')
+      expect(await create(1, '1234567890123456')).to.equal('done')
+      expect(await create(2, null)).to.equal('done')
+      expect(await create(2, '1234567890123456')).to.equal('done')
+      expect(await create(9, null)).to.equal('422 invalid account type')
+
+      expect(accountPrismaRepositoryStub.create.args.map(([{ accountNumber }]) => accountNumber)).to.deep.equal([null, null, '1234567890123456'])
     })
 
     /**

@@ -50,6 +50,7 @@ export const cleanDatabase = async (): Promise<void> => {
   await prisma.category.deleteMany({ where: { idUser: { not: null } } })
   await prisma.pushSubscription.deleteMany()
   await prisma.sentNotice.deleteMany()
+  await prisma.syncedOperation.deleteMany()
   await prisma.emailToken.deleteMany()
   await prisma.recoveryCode.deleteMany()
   await prisma.userPF.deleteMany()

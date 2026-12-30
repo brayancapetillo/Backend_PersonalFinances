@@ -82,10 +82,12 @@ export class PreviewImportUseCase {
       }))
     ]
 
-    return lines.map((line: statementLineDTO) => ({
-      isDuplicate: this.takeClosest(known, line),
-      idCategory: this.categoryFor(line, history)
-    }))
+    return lines.map((line: statementLineDTO) => {
+      const isDuplicate: boolean = this.takeClosest(known, line)
+      const similar: TransactionPF | undefined = this.similarTo(line, history)
+
+      return { isDuplicate, idCategory: similar?.idCategory ?? null, concept: similar?.concept ?? '' }
+    })
   }
 
   /**
@@ -110,26 +112,26 @@ export class PreviewImportUseCase {
   }
 
   /**
-   * The last category given to the same description, or to one that starts the
-   * same way, as long as it is on the same side: money in or money out.
+   * The last movement with the same text, or with one that starts the same way,
+   * whose category and concept are most likely the ones of the line. It counts as long as it is on the same side: money in or money out.
    *
    * @private
    * @param {statementLineDTO} line - Line of the statement.
    * @param {TransactionPF[]} history - Movements of the user, the newest first.
-   * @returns {number | null}
+   * @returns {TransactionPF | undefined}
    */
-  private categoryFor (line: statementLineDTO, history: TransactionPF[]): number | null {
+  private similarTo (line: statementLineDTO, history: TransactionPF[]): TransactionPF | undefined {
     const words: string[] = this.wordsOf(line.description)
-    if (words.length === 0) return null
+    if (words.length === 0) return undefined
 
     const sameSide: TransactionPF[] = history.filter((item: TransactionPF) => this.isIncome(item) === (line.amount > 0))
-    const matches = (count: number): number | undefined => sameSide.find((item: TransactionPF) => {
-      const others: string[] = this.wordsOf(item.description)
+    const matches = (count: number): TransactionPF | undefined => sameSide.find((item: TransactionPF) => {
+      const others: string[] = this.wordsOf(item.description !== '' ? item.description : item.concept)
 
       return others.length > 0 && others.slice(0, count).join(' ') === words.slice(0, count).join(' ')
-    })?.idCategory
+    })
 
-    return matches(Infinity) ?? matches(2) ?? null
+    return matches(Infinity) ?? matches(2)
   }
 
   /**

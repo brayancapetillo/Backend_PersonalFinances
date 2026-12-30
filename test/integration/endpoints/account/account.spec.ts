@@ -330,7 +330,8 @@ describe(chalk.hex('#c6a363').bold('Account endpoints tests 🛤️'), () => {
         'createdAt',
         'updatedAt',
         'bank',
-        'accountType'
+        'accountType',
+        'isArchived'
       )
 
       expect(data.id).to.be.a('number')
@@ -492,7 +493,8 @@ describe(chalk.hex('#c6a363').bold('Account endpoints tests 🛤️'), () => {
         'createdAt',
         'updatedAt',
         'bank',
-        'accountType'
+        'accountType',
+        'isArchived'
       )
 
       expect(data.id).to.be.a('number')

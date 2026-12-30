@@ -17,5 +17,13 @@ export const dataBank: Array<Pick<Bank, 'name'>> = [
   { name: 'BanCoppel' },
   { name: 'Nu' },
   { name: 'RappiCard' },
-  { name: 'Efectivo' }
+  { name: 'Efectivo' },
+  // The ones that issue vouchers
+  { name: 'Edenred' },
+  { name: 'Sí Vale' },
+  { name: 'Pluxee' },
+  { name: 'Efectivale' },
+  { name: 'Broxel' },
+  { name: 'Toka' },
+  { name: 'Otro emisor de vales' }
 ]

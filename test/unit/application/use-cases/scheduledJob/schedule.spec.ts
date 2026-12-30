@@ -2,7 +2,7 @@
 import { expect } from 'chai'
 
 // -Utility's import
-import { nextRunAfter, scheduleRule, today, toDayString, upcomingRuns } from '@shared/utils/schedule/schedule'
+import { nextMonthly, nextRunAfter, scheduleRule, today, toDayString, upcomingRuns } from '@shared/utils/schedule/schedule'
 
 const day = (value: string): Date => new Date(`${value}T00:00:00.000Z`)
 
@@ -18,6 +18,19 @@ const runs = (schedule: scheduleRule, after: string, count: number): string[] =>
   upcomingRuns(schedule, nextRunAfter(schedule, day(after)), count).map(toDayString)
 
 describe('schedule of the jobs', (): void => {
+  it('should move the date of a card to the following month once it has passed', (): void => {
+    const dates: Array<[string, string, string]> = [
+      ['2026-12-28', '2026-12-27', '2026-12-28'],
+      ['2026-12-28', '2026-12-28', '2026-12-28'],
+      ['2026-12-28', '2026-12-29', '2027-01-28'],
+      ['2026-10-31', '2027-02-01', '2027-02-28'],
+      ['2026-10-31', '2027-03-01', '2027-03-31'],
+      ['2025-01-10', '2027-01-10', '2027-01-10']
+    ]
+
+    for (const [date, now, expected] of dates) expect(toDayString(nextMonthly(day(date), day(now))), `${date} on ${now}`).to.equal(expected)
+  })
+
   it('should run a payroll on the 15th and the last day of each month', (): void => {
     expect(runs(rule({}), '2026-12-23', 5)).to.deep.equal(['2026-12-31', '2027-01-15', '2027-01-31', '2027-02-15', '2027-02-28'])
   })

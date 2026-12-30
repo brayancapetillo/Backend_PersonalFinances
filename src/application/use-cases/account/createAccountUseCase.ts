@@ -12,11 +12,16 @@ import { createAccountDTO } from '@application/dtos/account/createAccount.dto'
 
 // -Repository's import
 import { AccountPrismaRepository } from '@infrastructure/repositories/prisma/account/accountPrismaRepository'
+import { AccountTypePrismaRepository } from '@infrastructure/repositories/prisma/accountType/accountTypePrismaRepository'
 import { UserPFPrismaRepository } from '@infrastructure/repositories/prisma/userPF/userPFPrismaRepository'
 
 // -Entity's import
 import { Account } from '@domain/entities/account.entity'
+import { AccountType } from '@domain/entities/accountType.entity'
 import { UserPF } from '@domain/entities/userPF.entity'
+
+// -Constant's import
+import { canHaveNumber, needsNumber } from '@shared/constants/finance/accountType'
 
 // -Utility's import for HTTP responses and error handling
 import { clientErrorStatusCodes } from '@shared/constants/http/clientErroStatusCode'
@@ -34,7 +39,8 @@ export class CreateAccountUseCase {
    */
   constructor (
     private readonly AccountRepository: AccountPrismaRepository,
-    private readonly UserPFRepository: UserPFPrismaRepository
+    private readonly UserPFRepository: UserPFPrismaRepository,
+    private readonly accountTypeRepository: AccountTypePrismaRepository
   ) {}
 
   /**
@@ -50,10 +56,17 @@ export class CreateAccountUseCase {
     const user: UserPF | null = await this.UserPFRepository.findById(createAccountDTO.idUser)
     if (user === null) throw new HttpError(clientErrorStatusCodes.UNPROCESSABLE_ENTITY, 'invalid user Id')
 
-    const existAccount: Account | null = await this.AccountRepository.findByAccountNumber(createAccountDTO.accountNumber)
+    const types: AccountType[] = await this.accountTypeRepository.getAccountsType()
+    const type: AccountType | undefined = types.find((item: AccountType) => item.id === createAccountDTO.idAccountType)
+    if (type === undefined) throw new HttpError(clientErrorStatusCodes.UNPROCESSABLE_ENTITY, 'invalid account type')
+
+    const accountNumber: string | null = canHaveNumber(type.name) ? createAccountDTO.accountNumber ?? null : null
+    if (accountNumber === null && needsNumber(type.name)) throw new HttpError(clientErrorStatusCodes.BAD_REQUEST, 'accountNumber is required')
+
+    const existAccount: Account | null = accountNumber !== null ? await this.AccountRepository.findByAccountNumber(accountNumber) : null
     if (existAccount !== null) throw new HttpError(clientErrorStatusCodes.CONFLICT, 'account number is already registered')
 
-    // TODO: Add validation for existe bank, accountType, if accountType is credit validate creditUsed, creditLimit, cutOffDate, paymentDueDate
+    // TODO: Add validation for existe bank, if accountType is credit validate creditUsed, creditLimit, cutOffDate, paymentDueDate
 
     const account: Account = new Account(
       0,
@@ -62,7 +75,7 @@ export class CreateAccountUseCase {
       createAccountDTO.idBank,
       createAccountDTO.idAccountType,
       createAccountDTO.balance,
-      createAccountDTO.accountNumber,
+      accountNumber,
       new Date(),
       new Date(),
       createAccountDTO.creditUsed,

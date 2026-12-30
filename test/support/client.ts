@@ -82,8 +82,8 @@ export class Client {
    * @param {object} body - What to send.
    * @returns {Promise<answer>}
    */
-  public async send (method: 'get' | 'post' | 'put' | 'delete', path: string, body?: object): Promise<answer> {
-    const request = chai.request(app)[method](`/_api/v${path}`).set('Origin', 'http://localhost:4210')
+  public async send (method: 'get' | 'post' | 'put' | 'delete', path: string, body?: object, headers: Record<string, string> = {}): Promise<answer> {
+    const request = chai.request(app)[method](`/_api/v${path}`).set('Origin', 'http://localhost:4210').set(headers)
     if (this.cookie !== '') void request.set('Cookie', this.cookie)
     if (this.token !== '') void request.set('Authorization', `Bearer ${this.token}`)
 

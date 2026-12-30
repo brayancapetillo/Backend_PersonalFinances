@@ -9,7 +9,8 @@ export class Account {
     public idBank: number,
     public idAccountType: number,
     public balance: number,
-    public accountNumber: string,
+    /** Null for cash, and for the vouchers whose card has none */
+    public accountNumber: string | null,
     public createdAt: Date,
     public updatedAt: Date,
     public creditUsed?: number,
@@ -17,6 +18,8 @@ export class Account {
     public cutOffDate?: Date,
     public paymentDueDate?: Date,
     public bank?: Bank,
-    public accountType?: AccountType
+    public accountType?: AccountType,
+    /** Put away by its user: its movements still count, but nothing new is registered in it */
+    public isArchived: boolean = false
   ) {}
 }

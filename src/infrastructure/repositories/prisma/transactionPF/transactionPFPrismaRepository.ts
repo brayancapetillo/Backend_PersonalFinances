@@ -11,8 +11,10 @@ import { categorySpend, ItransactionPFRepository } from '@domain/interfaces/tran
 import { TransactionPF } from '@domain/entities/transactionPF.entity'
 
 // -DTO's imports
+import { conceptUseDTO } from '@application/dtos/TransactionPF/conceptUse.dto'
 import { createTransactionPFDTO } from '@application/dtos/TransactionPF/createTransactionPF.dto'
 import { importLineDTO, importTransactionsDTO } from '@application/dtos/TransactionPF/importTransactions.dto'
+import { renameConceptDTO } from '@application/dtos/TransactionPF/renameConcept.dto'
 import { transactionFiltersDTO } from '@application/dtos/TransactionPF/transactionList.dto'
 
 // -Prisma's imports
@@ -24,6 +26,9 @@ import { INCOME_CATEGORY_TYPE, isIncomeCategoryType } from '@shared/constants/fi
 // -Mapper's import
 import { toDomainTransactionPF } from '@infrastructure/mappers/transactionPF/transactionPFMapper'
 
+// -Utility's import
+import { conceptKey } from '@shared/utils/text/conceptKey'
+
 // -Balance's import
 import { applyToBalances, changeOf, undo, WITH_CATEGORY_TYPE } from '@infrastructure/repositories/prisma/account/accountBalance'
 import { NOON_OFFSET } from '@shared/constants/finance/schedule'
@@ -31,7 +36,10 @@ import { NOON_OFFSET } from '@shared/constants/finance/schedule'
 /** Rows of each insert: SQL Server takes 2100 values at most. */
 const BATCH_SIZE: number = 200
 
-/** Time a whole statement has to be stored. */
+/** Identifiers of each update, below the same limit. */
+const IDS_SIZE: number = 1000
+
+/** Time a whole statement, or a whole concept, has to be stored. */
 const IMPORT_TIMEOUT: number = 20000
 
 /**
@@ -59,6 +67,7 @@ export class TransactionPFPrismaRepository implements ItransactionPFRepository {
           idAccount: transactionPF.idAccount,
           amount: transactionPF.amount,
           transactionDate: transactionPF.transactionDate,
+          concept: transactionPF.concept,
           description: transactionPF.description,
           createdAt: transactionPF.createdAt,
           idTransactionType: transactionPF.idTransactionType,
@@ -98,6 +107,7 @@ export class TransactionPFPrismaRepository implements ItransactionPFRepository {
             movesBalance,
             idCategory: line.idCategory,
             amount: line.amount,
+            concept: line.concept,
             description: line.description,
             thirdParties: false,
             transactionDate: new Date(Date.parse(`${line.day}T00:00:00.000Z`) + NOON_OFFSET)
@@ -149,6 +159,7 @@ export class TransactionPFPrismaRepository implements ItransactionPFRepository {
           idAccount: changes.idAccount,
           amount: changes.amount,
           transactionDate: changes.transactionDate,
+          concept: changes.concept,
           description: changes.description,
           idTransactionType: changes.idTransactionType,
           thirdParties: changes.thirdParties
@@ -249,6 +260,64 @@ export class TransactionPFPrismaRepository implements ItransactionPFRepository {
     }
 
     return Array.from(totals.entries()).map(([idCategory, total]: [number, number]) => ({ idCategory, total }))
+  }
+
+  /**
+   * How many times each concept was used, one row for each way of writing it.
+   *
+   * @param {number} idUser - Owner of the accounts.
+   * @returns {Promise<conceptUseDTO[]>}
+   */
+  public async getConcepts (idUser: number): Promise<conceptUseDTO[]> {
+    const groups = await this.prisma.transactionPF.groupBy({
+      by: ['idCategory', 'concept'],
+      where: { account: { idUser }, NOT: { concept: '' } },
+      _count: { _all: true },
+      _max: { transactionDate: true }
+    })
+
+    return groups.map(({ idCategory, concept, _count, _max }) => ({
+      idCategory,
+      concept,
+      uses: _count._all,
+      lastUsed: _max.transactionDate ?? new Date(0)
+    }))
+  }
+
+  /**
+   * Gives one name to several concepts of a category. The scheduled movements
+   * and the purchases in installments that carry them change too: the next
+   * time they are registered they would bring the old name back.
+   *
+   * @param {number} idUser - Owner of the accounts.
+   * @param {renameConceptDTO} change - The concepts and their new name.
+   * @returns {Promise<number>} How many transactions have the new name.
+   */
+  public async renameConcept (idUser: number, change: renameConceptDTO): Promise<number> {
+    const { idCategory, concept } = change
+    const keys: Set<string> = new Set([...change.concepts, concept].map(conceptKey))
+    const where = { idCategory, account: { idUser } }
+
+    return await this.prisma.$transaction(async (client: Prisma.TransactionClient): Promise<number> => {
+      // Compared here and not in the query: the database tells the accents apart
+      const transactions = await client.transactionPF.findMany({ where: { ...where, NOT: { concept: '' } }, select: { id: true, concept: true } })
+      const ids: number[] = transactions.filter((item) => keys.has(conceptKey(item.concept))).map((item) => item.id)
+      for (let start = 0; start < ids.length; start += IDS_SIZE) {
+        await client.transactionPF.updateMany({ where: { id: { in: ids.slice(start, start + IDS_SIZE) } }, data: { concept } })
+      }
+
+      const jobs = await client.scheduledJob.findMany({ where, select: { id: true, name: true } })
+      for (const { id } of jobs.filter((job) => keys.has(conceptKey(job.name)))) {
+        await client.scheduledJob.update({ where: { id }, data: { name: concept } })
+      }
+
+      const plans = await client.installmentPlan.findMany({ where, select: { id: true, description: true } })
+      for (const { id } of plans.filter((plan) => keys.has(conceptKey(plan.description)))) {
+        await client.installmentPlan.update({ where: { id }, data: { description: concept } })
+      }
+
+      return ids.length
+    }, { timeout: IMPORT_TIMEOUT })
   }
 
   /**

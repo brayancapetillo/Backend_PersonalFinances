@@ -21,6 +21,7 @@ import { TransactionPFPrismaRepository } from '@infrastructure/repositories/pris
 // -Utility imports for HTTP responses and error handling
 import { clientErrorStatusCodes } from '@shared/constants/http/clientErroStatusCode'
 import { HttpError } from '@shared/utils/error/httpError'
+import { tidyConcept } from '@shared/utils/text/conceptKey'
 
 /**
  * @class UpdateTransactionPFUseCase
@@ -49,6 +50,7 @@ export class UpdateTransactionPFUseCase {
 
     const updated: TransactionPF | null = await this.transactionRepository.update(transactionId, {
       ...changes,
+      concept: tidyConcept(changes.concept),
       transactionDate: new Date(changes.transactionDate)
     })
     if (updated === null) throw new HttpError(clientErrorStatusCodes.CONFLICT, 'the transaction was changed by another request')

@@ -23,7 +23,8 @@ export function toDomainTransactionPF (prismaTransactionPF: (prismaTransactionPF
     prismaTransactionPF.account !== undefined ? toDomainAccount(prismaTransactionPF.account) : undefined,
     prismaTransactionPF.movesBalance,
     toInstallment(prismaTransactionPF),
-    prismaTransactionPF.receipt != null
+    prismaTransactionPF.receipt != null,
+    prismaTransactionPF.concept
   )
 }
 

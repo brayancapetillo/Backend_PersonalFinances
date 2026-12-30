@@ -30,14 +30,14 @@ import { isIncomeCategoryType } from '@shared/constants/finance/categoryType'
 import { SCHEDULE_TIME_ZONE } from '@shared/constants/finance/schedule'
 
 // -Utility's import
-import { toDayString, today } from '@shared/utils/schedule/schedule'
+import { nextMonthly, toDayString, today } from '@shared/utils/schedule/schedule'
 
 /** Hours of the day the notices can arrive, so nobody is woken up. */
 const FIRST_HOUR: number = 8
 const LAST_HOUR: number = 21
 
-/** Days before a payment that are worth a notice; -1 is the day after it was due. */
-const DUE_DAYS: readonly number[] = [3, 1, 0, -1]
+/** Days before a payment that are worth a notice. */
+const DUE_DAYS: readonly number[] = [3, 1, 0]
 
 /** Share of a budget that is worth a notice, the same the screen warns at. */
 const WARNING_SHARE: number = 0.8
@@ -149,8 +149,11 @@ export class SendNoticesUseCase {
 
   private fromCards (accounts: Account[], day: Date): pendingNotice[] {
     return accounts.flatMap((account: Account): pendingNotice[] => {
-      const { paymentDueDate, creditUsed } = account
-      if (!isCreditAccountType(account.accountType?.name) || paymentDueDate === undefined || creditUsed === undefined || creditUsed <= 0) return []
+      const { creditUsed } = account
+      if (account.isArchived || !isCreditAccountType(account.accountType?.name)) return []
+      if (account.paymentDueDate === undefined || creditUsed === undefined || creditUsed <= 0) return []
+
+      const paymentDueDate: Date = nextMonthly(account.paymentDueDate, day)
 
       const days: number = Math.round((paymentDueDate.getTime() - day.getTime()) / MS_PER_DAY)
       if (!DUE_DAYS.includes(days)) return []

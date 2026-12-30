@@ -44,6 +44,9 @@ export class DeleteAccountUseCase {
     // the caller owns the account being removed.
     if (account.idUser !== idUser) throw new HttpError(clientErrorStatusCodes.FORBIDDEN, 'the account does not belong to the authenticated user')
 
+    // They are part of the history of the user: the account is archived instead
+    if (await this.AccountRepository.hasMovements(accountId)) throw new HttpError(clientErrorStatusCodes.CONFLICT, 'the account has movements')
+
     await this.AccountRepository.delete(accountId)
   }
 }

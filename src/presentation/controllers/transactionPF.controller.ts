@@ -12,6 +12,7 @@ import { Request, Response } from 'express'
 import { TransactionPF } from '@domain/entities/transactionPF.entity'
 
 // -DTO's imports
+import { conceptUseDTO } from '@application/dtos/TransactionPF/conceptUse.dto'
 import { createTransactionPFDTO } from '@application/dtos/TransactionPF/createTransactionPF.dto'
 import { statementHintDTO } from '@application/dtos/TransactionPF/importTransactions.dto'
 import { transactionListItemDTO } from '@application/dtos/TransactionPF/transactionList.dto'
@@ -19,10 +20,12 @@ import { transactionListItemDTO } from '@application/dtos/TransactionPF/transact
 // -Use Case's imports
 import { CreateTransactionPFUseCase } from '@application/use-cases/TransactionPF/createcreateTransactionPFUseCase'
 import { DeleteTransactionPFUseCase } from '@application/use-cases/TransactionPF/deleteTransactionPFUseCase'
+import { GetConceptsUseCase } from '@application/use-cases/TransactionPF/getConceptsUseCase'
 import { GetTransactionsPFUseCase } from '@application/use-cases/TransactionPF/getTransactionsPFUseCase'
 import { ImportTransactionsUseCase } from '@application/use-cases/TransactionPF/importTransactionsUseCase'
 import { PreviewImportUseCase } from '@application/use-cases/TransactionPF/previewImportUseCase'
 import { ReceiptUseCase } from '@application/use-cases/receipt/receiptUseCase'
+import { RenameConceptUseCase } from '@application/use-cases/TransactionPF/renameConceptUseCase'
 import { UpdateTransactionPFUseCase } from '@application/use-cases/TransactionPF/updateTransactionPFUseCase'
 
 // -Utility imports for HTTP responses and error handling
@@ -44,7 +47,9 @@ export class TransactionPFController {
     private readonly deleteTransactionPFUseCase: DeleteTransactionPFUseCase,
     private readonly previewImportUseCase: PreviewImportUseCase,
     private readonly importTransactionsUseCase: ImportTransactionsUseCase,
-    private readonly receiptUseCase: ReceiptUseCase
+    private readonly receiptUseCase: ReceiptUseCase,
+    private readonly getConceptsUseCase: GetConceptsUseCase,
+    private readonly renameConceptUseCase: RenameConceptUseCase
   ) {}
 
   /**
@@ -96,6 +101,38 @@ export class TransactionPFController {
       const transaction: TransactionPF = await this.updateTransactionPFUseCase.execute(Number(req.params.id), req.body, authenticatedUserId(req))
 
       successResponseHttp<TransactionPF>(res, { statusCode: successStatusCodes.OK, data: transaction, message: 'transaction successfully updated' })
+    } catch (error: any) {
+      void errorResponseHttp(res, error)
+    }
+  }
+
+  /**
+   * Lists the concepts of the signed in user.
+   *
+   * @param {Request} req - The HTTP request.
+   * @param {Response} res - The HTTP response.
+   */
+  public async getConcepts (req: Request, res: Response): Promise<void> {
+    try {
+      const concepts: conceptUseDTO[] = await this.getConceptsUseCase.execute(authenticatedUserId(req))
+
+      successResponseHttp<conceptUseDTO>(res, { statusCode: successStatusCodes.OK, data: concepts, message: 'return concepts of user' })
+    } catch (error: any) {
+      void errorResponseHttp(res, error)
+    }
+  }
+
+  /**
+   * Renames a concept of the signed in user, or joins several.
+   *
+   * @param {Request} req - Carries the concepts and their new name in the body.
+   * @param {Response} res - The HTTP response.
+   */
+  public async renameConcept (req: Request, res: Response): Promise<void> {
+    try {
+      const changed: number = await this.renameConceptUseCase.execute(req.body, authenticatedUserId(req))
+
+      successResponseHttp<number>(res, { statusCode: successStatusCodes.OK, data: changed, message: 'concept successfully renamed' })
     } catch (error: any) {
       void errorResponseHttp(res, error)
     }

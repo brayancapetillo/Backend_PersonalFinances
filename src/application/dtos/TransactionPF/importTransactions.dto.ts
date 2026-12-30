@@ -18,6 +18,8 @@ export interface statementHintDTO {
   isDuplicate: boolean
   /** Category the user gave to the same description before. */
   idCategory: number | null
+  /** Concept it had then; empty when it had none. */
+  concept: string
 }
 
 /** A line the user confirmed. The category says whether it adds or takes money. */
@@ -25,6 +27,7 @@ export interface importLineDTO {
   day: string
   amount: number
   description: string
+  concept: string
   idCategory: number
 }
 

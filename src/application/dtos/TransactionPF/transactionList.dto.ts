@@ -22,6 +22,9 @@ export interface transactionListItemDTO {
   id: number
   amount: number
   transactionDate: Date
+  /** What it was spent on; empty when nobody said. */
+  concept: string
+  /** Free note. */
   description: string
   idTransactionType: number
   thirdParties: boolean

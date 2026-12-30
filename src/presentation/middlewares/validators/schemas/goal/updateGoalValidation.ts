@@ -5,6 +5,6 @@ import { goalSchema } from './goalValidation'
  * would otherwise answer with a success that changed nothing.
  */
 export const updateGoalSchema = goalSchema
-  .pick({ name: true, targetAmount: true, currentAmount: true, targetDate: true })
+  .pick({ name: true, targetAmount: true, targetDate: true, idAccount: true })
   .partial()
   .refine((body) => Object.keys(body).length > 0, { message: 'at least one field must be provided' })

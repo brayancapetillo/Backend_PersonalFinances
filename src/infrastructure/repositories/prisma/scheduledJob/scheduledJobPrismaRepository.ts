@@ -146,7 +146,8 @@ export class ScheduledJobPrismaRepository implements IScheduledJobRepository {
           idCategory: job.idCategory,
           idTransactionType: job.idTransactionType,
           amount: job.amount,
-          description: job.name,
+          concept: job.name,
+          description: '',
           thirdParties: false,
           transactionDate: new Date(day.getTime() + NOON_OFFSET),
           movesBalance: true

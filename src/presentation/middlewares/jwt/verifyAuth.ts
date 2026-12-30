@@ -3,10 +3,13 @@ import { clientErrorStatusCodes } from '@shared/constants/http/clientErroStatusC
 import { serverErrorStatusCodes } from '@shared/constants/http/serverStatusCode'
 import { HttpError } from '@shared/utils/error/httpError'
 import { errorResponseHttp } from '@shared/utils/errorResponseHttp'
-import { NextFunction, Request, Response } from 'express'
+import prisma from '@infrastructure/database/prisma/prismaClient'
+import { SyncedOperationPrismaRepository } from '@infrastructure/repositories/prisma/syncedOperation/syncedOperationPrismaRepository'
+import { onlyOnce } from '@presentation/middlewares/sync/onlyOnce'
+import { NextFunction, Request, RequestHandler, Response } from 'express'
 import passport from 'passport'
 
-export const verifyAuth = (req: Request, res: Response, next: NextFunction): void => {
+const authenticate = (req: Request, res: Response, next: NextFunction): void => {
   passport.authenticate('jwt', { session: false }, (err: Error, user: signInSummary | false): void => {
     if (err !== null) {
       void errorResponseHttp(res, new HttpError(serverErrorStatusCodes.INTERNAL_SERVER_ERROR, 'error authenticate token')); return
@@ -22,3 +25,9 @@ export const verifyAuth = (req: Request, res: Response, next: NextFunction): voi
     next()
   })(req, res, next)
 }
+
+/**
+ * What every private route goes through: it says who is asking and, if the
+ * change comes with an identifier, makes sure it is registered once.
+ */
+export const verifyAuth: RequestHandler[] = [authenticate, onlyOnce(new SyncedOperationPrismaRepository(prisma))]

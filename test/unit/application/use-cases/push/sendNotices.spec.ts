@@ -89,6 +89,20 @@ describe('SendNoticesUseCase', (): void => {
     expect(await run()).to.equal(0)
   })
 
+  it('should tell about the payment of this month with the dates of a card from months ago, unless it is archived', async (): Promise<void> => {
+    card('2025-11-13')
+    expect(await run()).to.equal(1)
+    expect((service.send.firstCall.args[1]).body).to.equal('Vence en 3 días. Debes $500.00.')
+
+    // Paid or not, the day after it is due the next one counts
+    card('2026-03-09')
+    expect(await run()).to.equal(0)
+
+    const [account] = await users.findAccountsByUserId(1)
+    users.findAccountsByUserId.resolves([{ ...account, paymentDueDate: new Date('2026-03-10T00:00:00.000Z'), isArchived: true }] as any)
+    expect(await run()).to.equal(0)
+  })
+
   it('should warn about a budget and again when it is exceeded, in the language of each browser', async (): Promise<void> => {
     push.findAll.resolves([browser('a'), browser('b', 'en')])
     budgets.findByUserInRange.resolves([{ id: 9, idCategory: 7, amount: 100, category: { name: 'Food' } }] as any)

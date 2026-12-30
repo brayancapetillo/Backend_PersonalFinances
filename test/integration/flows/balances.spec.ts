@@ -9,7 +9,7 @@ import { ScheduledJobPrismaRepository } from '@infrastructure/repositories/prism
 import prisma from '@infrastructure/database/prisma/prismaClient'
 
 // -Support's imports
-import { Client, resetLimits, signedIn } from 'test/support/client'
+import { answer, Client, resetLimits, signedIn } from 'test/support/client'
 import { amountOf, createAccount, idOf } from 'test/support/finances'
 
 describe('Balances 💰', (): void => {
@@ -97,6 +97,16 @@ describe('Balances 💰', (): void => {
 
     expect([empty.status, unused.status]).to.deep.equal([201, 201])
     expect((await client.send('put', `/account/${debit}`, { balance: -1 })).status).to.equal(400)
+  })
+
+  it('should open the cash and the vouchers without a number', async (): Promise<void> => {
+    const open = async (type: 'cash' | 'voucher' | 'Debit', bank: string, accountNumber?: string): Promise<answer> => await client.send('post', '/account', {
+      name: type, balance: 100, idBank: await idOf('bank', bank), idAccountType: await idOf('accountType', type), accountNumber
+    })
+
+    const opened: answer[] = [await open('cash', 'Efectivo', '8888888888888883'), await open('cash', 'Efectivo'), await open('voucher', 'Edenred'), await open('voucher', 'Sí Vale', '8888888888888884')]
+    expect(opened.map(({ status, data }) => [status, data.accountNumber])).to.deep.equal([[201, null], [201, null], [201, null], [201, '8888888888888884']])
+    expect((await open('Debit', 'Banorte')).status).to.equal(400)
   })
 
   it('should not write back an old balance when the account is renamed', async (): Promise<void> => {

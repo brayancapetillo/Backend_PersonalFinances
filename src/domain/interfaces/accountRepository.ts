@@ -22,4 +22,8 @@ export interface IAccountRepository {
   update: (id: number, account: updateAccountDTO) => Promise<Account>
   create: (account: Account) => Promise<Account>
   delete: (id: number) => Promise<void>
+  /** Whether something points at the account that would be lost with it. */
+  hasMovements: (id: number) => Promise<boolean>
+  /** Whether the server still has something to register in the account by itself. */
+  hasUpcoming: (id: number) => Promise<boolean>
 }

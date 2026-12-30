@@ -96,7 +96,7 @@ describe('updateAccount use case', (): void => {
     expect(result).to.be.instanceOf(Account)
     expect(result).to.deep.equal(updateAccountInstance)
     expect(accountPrismaRepositoryStub.findById.calledOnceWith(accountInstance.id)).to.be.true
-    expect(accountPrismaRepositoryStub.findByAccountNumber.calledOnceWith(updateAccountDTO.accountNumber)).to.be.true
+    expect(accountPrismaRepositoryStub.findByAccountNumber.calledOnceWith(String(updateAccountDTO.accountNumber))).to.be.true
   })
 
   /**
@@ -140,7 +140,7 @@ describe('updateAccount use case', (): void => {
 
     try {
       await updateAccountUseCase.execute(accountInstance.id, accountInstance.idUser, updateAccountDTO)
-      expect(accountPrismaRepositoryStub.findByAccountNumber.calledOnceWith(updateAccountDTO.accountNumber)).to.be.true
+      expect(accountPrismaRepositoryStub.findByAccountNumber.calledOnceWith(String(updateAccountDTO.accountNumber))).to.be.true
       expect.fail('Expected error not thrown')
     } catch (error: any) {
       expect(error).to.be.instanceOf(HttpError)

@@ -14,6 +14,9 @@ import { Account } from '@domain/entities/account.entity'
 // -Repositories imports
 import { AccountPrismaRepository } from '@infrastructure/repositories/prisma/account/accountPrismaRepository'
 
+// -Constant's import
+import { canHaveNumber, needsNumber } from '@shared/constants/finance/accountType'
+
 // -Utility imports for HTTP responses and error handling
 import { clientErrorStatusCodes } from '@shared/constants/http/clientErroStatusCode'
 import { HttpError } from '@shared/utils/error/httpError'
@@ -53,8 +56,13 @@ export class UpdateAccountUseCase {
       throw new HttpError(clientErrorStatusCodes.UNPROCESSABLE_ENTITY, 'the type of an account cannot be changed')
     }
 
-    if (updateAccountDTO.accountNumber !== undefined) {
-      const existAccountNumber: Account | null = await this.AccountRepository.findByAccountNumber(updateAccountDTO.accountNumber)
+    if (updateAccountDTO.accountNumber === null && needsNumber(account.accountType?.name)) {
+      throw new HttpError(clientErrorStatusCodes.BAD_REQUEST, 'accountNumber is required')
+    }
+
+    const accountNumber: string | null | undefined = canHaveNumber(account.accountType?.name) ? updateAccountDTO.accountNumber : undefined
+    if (accountNumber != null) {
+      const existAccountNumber: Account | null = await this.AccountRepository.findByAccountNumber(accountNumber)
       if (existAccountNumber !== null && existAccountNumber.id !== accountId) throw new HttpError(clientErrorStatusCodes.CONFLICT, 'account number is already registered')
     }
 
@@ -67,7 +75,7 @@ export class UpdateAccountUseCase {
       name: updateAccountDTO.name,
       idBank: updateAccountDTO.idBank,
       balance: updateAccountDTO.balance,
-      accountNumber: updateAccountDTO.accountNumber,
+      accountNumber,
       creditUsed: updateAccountDTO.creditUsed,
       creditLimit: updateAccountDTO.creditLimit,
       cutOffDate: updateAccountDTO.cutOffDate,

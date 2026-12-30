@@ -12,6 +12,9 @@ import { createGoalDTO } from '@application/dtos/goal/goal.dto'
 // -Entity's import
 import { Goal } from '@domain/entities/goal.entity'
 
+// -Service's import
+import { GoalAccess } from '@application/services/goal/goalAccess'
+
 // -Repository's import
 import { GoalPrismaRepository } from '@infrastructure/repositories/prisma/goal/goalPrismaRepository'
 
@@ -29,7 +32,8 @@ export class CreateGoalUseCase {
      * @constructor
      * @param {GoalPrismaRepository} goalRepository - The repository for goal data.
      */
-    private readonly goalRepository: GoalPrismaRepository
+    private readonly goalRepository: GoalPrismaRepository,
+    private readonly goalAccess: GoalAccess
   ) {}
 
   /**
@@ -46,23 +50,15 @@ export class CreateGoalUseCase {
       throw new HttpError(clientErrorStatusCodes.BAD_REQUEST, 'targetDate must be in the future')
     }
 
-    if (createGoal.currentAmount > createGoal.targetAmount) {
+    if (createGoal.idAccount != null) {
+      await this.goalAccess.validateAccount(createGoal.idAccount, createGoal.idUser)
+    } else if (createGoal.currentAmount > createGoal.targetAmount) {
       throw new HttpError(clientErrorStatusCodes.BAD_REQUEST, 'currentAmount cannot exceed targetAmount')
     }
 
     const existing: Goal | null = await this.goalRepository.findByUserAndName(createGoal.idUser, createGoal.name)
     if (existing !== null) throw new HttpError(clientErrorStatusCodes.CONFLICT, 'a goal with that name already exists')
 
-    const goal = new Goal(
-      0,
-      createGoal.idUser,
-      createGoal.name,
-      createGoal.targetAmount,
-      createGoal.currentAmount,
-      createGoal.targetDate,
-      new Date()
-    )
-
-    return await this.goalRepository.create(goal)
+    return await this.goalRepository.create(createGoal)
   }
 }

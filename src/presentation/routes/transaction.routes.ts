@@ -28,10 +28,12 @@ import { MovementAccess } from '@application/services/movement/movementAccess'
 // -Use Case's imports
 import { CreateTransactionPFUseCase } from '@application/use-cases/TransactionPF/createcreateTransactionPFUseCase'
 import { DeleteTransactionPFUseCase } from '@application/use-cases/TransactionPF/deleteTransactionPFUseCase'
+import { GetConceptsUseCase } from '@application/use-cases/TransactionPF/getConceptsUseCase'
 import { GetTransactionsPFUseCase } from '@application/use-cases/TransactionPF/getTransactionsPFUseCase'
 import { ImportTransactionsUseCase } from '@application/use-cases/TransactionPF/importTransactionsUseCase'
 import { PreviewImportUseCase } from '@application/use-cases/TransactionPF/previewImportUseCase'
 import { ReceiptUseCase } from '@application/use-cases/receipt/receiptUseCase'
+import { RenameConceptUseCase } from '@application/use-cases/TransactionPF/renameConceptUseCase'
 import { UpdateTransactionPFUseCase } from '@application/use-cases/TransactionPF/updateTransactionPFUseCase'
 
 // -Validation schema's imports
@@ -39,6 +41,7 @@ import { createTransactionPFSchema } from '@presentation/middlewares/validators/
 import { getTransactionsSchema } from '@presentation/middlewares/validators/schemas/transactionPF/getTransactionsValidation'
 import { importTransactionsSchema, previewImportSchema } from '@presentation/middlewares/validators/schemas/transactionPF/importTransactionsValidation'
 import { receiptSchema } from '@presentation/middlewares/validators/schemas/transactionPF/receiptValidation'
+import { renameConceptSchema } from '@presentation/middlewares/validators/schemas/transactionPF/renameConceptValidation'
 import { recordIdSchema } from '@presentation/middlewares/validators/schemas/shared/recordIdValidation'
 import { validateSchema } from '@presentation/middlewares/validators/validationMiddleware'
 import { validateParamsSchema } from '@presentation/middlewares/validators/validationParamsMiddleware'
@@ -71,12 +74,28 @@ const transactionPFController = new TransactionPFController(
   deleteTransactionPFUseCase,
   new PreviewImportUseCase(transactionPFPrismaRepository, new TransferPrismaRepository(prisma), movementAccess),
   new ImportTransactionsUseCase(transactionPFPrismaRepository, movementAccess),
-  new ReceiptUseCase(new ReceiptPrismaRepository(prisma), transactionPFPrismaRepository)
+  new ReceiptUseCase(new ReceiptPrismaRepository(prisma), transactionPFPrismaRepository),
+  new GetConceptsUseCase(transactionPFPrismaRepository),
+  new RenameConceptUseCase(transactionPFPrismaRepository)
 )
 
 router.get('/', verifyAuth, validateQuerySchema(getTransactionsSchema), transactionPFController.getTransactions.bind(transactionPFController))
 
 router.post('/', verifyAuth, validateSchema(createTransactionPFSchema), transactionPFController.createTransactionPF.bind(transactionPFController))
+
+/**
+ * @route GET /concept
+ * @description Concepts the signed in user has written, the most used first.
+ * @access Private - Requires authentication.
+ */
+router.get('/concept', verifyAuth, transactionPFController.getConcepts.bind(transactionPFController))
+
+/**
+ * @route PUT /concept
+ * @description Renames a concept of a category, or joins several under one name.
+ * @access Private - Requires authentication.
+ */
+router.put('/concept', verifyAuth, validateSchema(renameConceptSchema), transactionPFController.renameConcept.bind(transactionPFController))
 
 // The body is the same one that creates it: editing sends the whole transaction
 router.put(

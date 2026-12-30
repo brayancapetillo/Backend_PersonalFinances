@@ -27,6 +27,8 @@ export class TransactionPF {
     /** The purchase it is a payment of, when it is one */
     public installment: transactionInstallment | null = null,
     /** Whether it has the photo of its receipt */
-    public hasReceipt: boolean = false
+    public hasReceipt: boolean = false,
+    /** What it was spent on; empty when nobody said. The description is a free note */
+    public concept: string = ''
   ) {}
 }

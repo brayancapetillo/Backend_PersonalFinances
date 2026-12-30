@@ -52,6 +52,8 @@ describe('What belongs to somebody else 🚧', (): void => {
       ['delete', `/scheduledJob/${String(scheduled.data.id)}`],
       ['put', `/goal/${String(goal.data.id)}`, { name: 'Robada' }],
       ['post', `/goal/${String(goal.data.id)}/contribution`, { amount: 1 }],
+      ['put', `/goal/${String(goal.data.id)}/contribution/1`, { amount: 1 }],
+      ['delete', `/goal/${String(goal.data.id)}/contribution/1`],
       ['delete', `/goal/${String(goal.data.id)}`],
       ['put', `/budget/${String(budget.data.id)}`, { amount: 1 }],
       ['delete', `/budget/${String(budget.data.id)}`]

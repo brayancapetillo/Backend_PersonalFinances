@@ -113,14 +113,14 @@ describe(chalk.hex('#c6a363').bold('Account Prisma Repository tests 📚'), () =
      * @return {Promise<void>}
      */
     it('should find account by account number and return account instance', async (): Promise<void> => {
-      prismaMock.account.findUnique.resolves(mockPrismaAccount)
+      prismaMock.account.findFirst.resolves(mockPrismaAccount)
 
-      const result: Account | null = await accountPrismaRepository.findByAccountNumber(mockPrismaAccount.accountNumber)
+      const result: Account | null = await accountPrismaRepository.findByAccountNumber(String(mockPrismaAccount.accountNumber))
 
       expect(result).to.be.instanceOf(Account)
       expect(result?.accountNumber).to.be.equal(mockPrismaAccount.accountNumber)
-      expect(prismaMock.account.findUnique.calledOnce).to.be.true
-      expect(prismaMock.account.findUnique.calledWith({ where: { accountNumber: mockPrismaAccount.accountNumber }, include: { bank: true, accountType: true } })).to.be.true
+      expect(prismaMock.account.findFirst.calledOnce).to.be.true
+      expect(prismaMock.account.findFirst.calledWith({ where: { accountNumber: mockPrismaAccount.accountNumber }, include: { bank: true, accountType: true } })).to.be.true
     })
 
     /**
@@ -162,8 +162,10 @@ describe(chalk.hex('#c6a363').bold('Account Prisma Repository tests 📚'), () =
      */
     it('should delete a account', async (): Promise<void> => {
       prismaMock.account.delete.resolves()
+      const client = { ...prismaMock, goal: { findMany: sinon.stub().resolves([]) } }
+      const $transaction = async (change: (client: unknown) => Promise<void>): Promise<void> => await change(client)
 
-      await accountPrismaRepository.delete(mockPrismaAccount.id)
+      await new AccountPrismaRepository({ $transaction } as unknown as PrismaClient).delete(mockPrismaAccount.id)
 
       expect(prismaMock.account.delete.calledOnce).to.be.true
       expect(prismaMock.account.delete.calledOnceWith({ where: { id: mockPrismaAccount.id } }))

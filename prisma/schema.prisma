@@ -95,7 +95,9 @@ model account {
   idBank          Int
   idAccountType   Int
   balance         Decimal           @db.Decimal(18, 4)
-  accountNumber   String            @unique @db.NVarChar(20)
+  /// Cash has none, and a voucher card may not have it. It is unique through a filtered index, which only exists in
+  /// the migrations: Prisma cannot describe it, and a plain unique would allow a single account without number
+  accountNumber   String?           @db.NVarChar(20)
   creditUsed      Decimal?          @db.Decimal(18, 4)
   creditLimit     Decimal?          @db.Decimal(10, 4)
   cutOffDate      DateTime?         @db.Date
@@ -112,6 +114,7 @@ model account {
   installmentPlan installmentPlan[]
   transferOut     transfer[]        @relation("transferFrom")
   transferIn      transfer[]        @relation("transferTo")
+  goal            goal[]
 }
 
 model bank {
@@ -238,14 +241,35 @@ model budget {
 }
 
 model goal {
-  id            Int      @id @default(autoincrement())
+  id            Int            @id @default(autoincrement())
   idUser        Int
-  name          String   @db.NVarChar(100)
-  targetAmount  Decimal  @db.Decimal(10, 4)
-  currentAmount Decimal  @db.Decimal(10, 4)
-  targetDate    DateTime @db.DateTime
-  createdAt     DateTime @default(now())
-  user          userPF   @relation(fields: [idUser], references: [id])
+  /// Account whose balance it follows; null when it has movements of its own
+  idAccount     Int?
+  name          String         @db.NVarChar(100)
+  targetAmount  Decimal        @db.Decimal(10, 4)
+  /// Sum of its movements. While it follows an account, what counts is the balance
+  currentAmount Decimal        @db.Decimal(10, 4)
+  targetDate    DateTime       @db.DateTime
+  createdAt     DateTime       @default(now())
+  user          userPF         @relation(fields: [idUser], references: [id])
+  account       account?       @relation(fields: [idAccount], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  movements     goalMovement[]
+}
+
+/// Money put into a goal, or taken out of it
+model goalMovement {
+  id           Int      @id @default(autoincrement())
+  idGoal       Int
+  /// Negative when it is a withdrawal
+  amount       Decimal  @db.Decimal(10, 4)
+  note         String   @default("") @db.NVarChar(200)
+  /// opening, manual or adjustment
+  kind         String   @default("manual") @db.NVarChar(20)
+  movementDate DateTime
+  createdAt    DateTime @default(now())
+  goal         goal     @relation(fields: [idGoal], references: [id], onDelete: Cascade)
+
+  @@index([idGoal])
 }
 
 model sexTranslation {

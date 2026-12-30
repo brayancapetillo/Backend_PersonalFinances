@@ -12,6 +12,9 @@ import { updateGoalDTO } from '@application/dtos/goal/goal.dto'
 // -Entity's import
 import { Goal } from '@domain/entities/goal.entity'
 
+// -Service's import
+import { GoalAccess } from '@application/services/goal/goalAccess'
+
 // -Repository's import
 import { GoalPrismaRepository } from '@infrastructure/repositories/prisma/goal/goalPrismaRepository'
 
@@ -29,7 +32,8 @@ export class UpdateGoalUseCase {
      * @constructor
      * @param {GoalPrismaRepository} goalRepository - The repository for goal data.
      */
-    private readonly goalRepository: GoalPrismaRepository
+    private readonly goalRepository: GoalPrismaRepository,
+    private readonly goalAccess: GoalAccess
   ) {}
 
   /**
@@ -48,17 +52,17 @@ export class UpdateGoalUseCase {
    * else, the resulting amounts are inconsistent, or the new name is taken.
    */
   public async execute (goalId: number, idUser: number, updateGoal: updateGoalDTO): Promise<Goal> {
-    const goal: Goal | null = await this.goalRepository.findById(goalId)
-    if (goal === null) throw new HttpError(clientErrorStatusCodes.NOT_FOUND, 'goal not found')
-    if (goal.idUser !== idUser) throw new HttpError(clientErrorStatusCodes.FORBIDDEN, 'goal does not belong to the user')
+    const goal: Goal = await this.goalAccess.ownedGoal(goalId, idUser)
+    const idAccount: number | null = updateGoal.idAccount !== undefined ? updateGoal.idAccount : goal.idAccount
+    if (idAccount !== null && idAccount !== goal.idAccount) await this.goalAccess.validateAccount(idAccount, idUser)
 
     const targetAmount: number = updateGoal.targetAmount ?? goal.targetAmount
-    const currentAmount: number = updateGoal.currentAmount ?? goal.currentAmount
 
     // Lowering the target below what is already saved would leave the goal
     // reading as more than complete, so it is refused rather than clamped:
     // only the user knows whether the target or the balance is the wrong one.
-    if (currentAmount > targetAmount) {
+    // The account of one that follows it can have more than the target.
+    if (idAccount === null && goal.idAccount === null && goal.currentAmount > targetAmount) {
       throw new HttpError(clientErrorStatusCodes.BAD_REQUEST, 'currentAmount cannot exceed targetAmount')
     }
 
@@ -67,6 +71,6 @@ export class UpdateGoalUseCase {
       if (existing !== null) throw new HttpError(clientErrorStatusCodes.CONFLICT, 'a goal with that name already exists')
     }
 
-    return await this.goalRepository.update(goalId, updateGoal)
+    return await this.goalRepository.update(goal, updateGoal)
   }
 }

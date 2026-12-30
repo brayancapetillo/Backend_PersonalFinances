@@ -29,7 +29,7 @@ const deleteAccountUseCase = new DeleteAccountUseCase(accountPrismaRepository)
 
 const accountController = new AccountController(createAccountUseCase, getAccountUseCase, updateAccountUseCase, deleteAccountUseCase)
 
-router.post('/', [verifyAuth, dataUserBody], validateSchema(createAccountSchema), accountController.createAccount.bind(accountController))
+router.post('/', verifyAuth, dataUserBody, validateSchema(createAccountSchema), accountController.createAccount.bind(accountController))
 
 router.get('/:id', verifyAuth, validateParamsSchema(accountIdSchema), accountController.getAccount.bind(accountController))
 

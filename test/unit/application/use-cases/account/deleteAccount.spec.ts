@@ -66,6 +66,16 @@ describe('deleteAccount use case', (): void => {
     expect(accountPrismaRepositoryStub.delete.calledOnce).to.be.true
   })
 
+  it('should keep an account that has movements', async (): Promise<void> => {
+    accountPrismaRepositoryStub.findById.resolves(accountInstance)
+    accountPrismaRepositoryStub.hasMovements.resolves(true)
+
+    const error: HttpError = await deleteAccountUseCase.execute(accountInstance.id, accountInstance.idUser).then(() => expect.fail('Expected error not thrown'), (reason: HttpError) => reason)
+
+    expect(error.status).to.equal(clientErrorStatusCodes.CONFLICT)
+    expect(accountPrismaRepositoryStub.delete.called).to.be.false
+  })
+
   /**
    * Test case to ensure an error is thrown when an account is not found.
    *
